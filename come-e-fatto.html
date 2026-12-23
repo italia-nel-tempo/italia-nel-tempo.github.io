@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="it" class="howto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Come è fatto — Italia nel tempo, di Pierpaolo Vergati</title>
+<meta name="author" content="Pierpaolo Vergati">
+<link rel="canonical" href="https://italia-nel-tempo.github.io/come-e-fatto.html">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="vendor/fonts/titillium-web/latin-400.css">
+<link rel="stylesheet" href="vendor/fonts/titillium-web/latin-600.css">
+<link rel="stylesheet" href="vendor/fonts/bodoni-moda/latin-500.css">
+<link rel="stylesheet" href="vendor/fonts/bodoni-moda/latin-500-italic.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="howto">
+  <header class="howto-head">
+    <p class="back"><a href="index.html">Torna alla plancia</a></p>
+    <p class="kicker">Italia nel tempo, di <a href="https://www.linkedin.com/in/pierpaolovergati/" target="_blank" rel="author noopener">Pierpaolo Vergati</a></p>
+    <h1>Come è fatto</h1>
+    <p class="lead">La plancia mostra l'Italia dal <span data-report="coverage.dal" data-format="anno"></span> a oggi come la plancia di un gioco di strategia a esagoni. Chi governa ogni tessera, le battaglie con i loro contendenti, le campagne, le meraviglie, i personaggi e le date di fondazione delle città vengono da fonti pubbliche, citate qui sotto con la loro licenza; sugli stessi dati è costruito il quiz. Questa pagina dice da dove vengono i dati, come diventano la plancia, quanti sono, che cosa non sanno dire e che cosa invece è messa in scena.</p>
+    <p>Lo spunto è <a href="https://karpathy.ai/usaciv/">usaciv</a> di Andrej Karpathy, una mappa degli Stati Uniti in stile gioco di strategia riempita di dati pubblici. Questa pagina non ne riprende il codice: porta l'idea in Italia e ci aggiunge il tempo.</p>
+    <nav aria-label="Sezioni">
+      <ol>
+        <li><a href="#fonti">Le fonti</a></li>
+        <li><a href="#riferimenti">Le date di riferimento</a></li>
+        <li><a href="#passaggi">Dai dati alla plancia</a></li>
+        <li><a href="#riquadri">Contendenti ed esito</a></li>
+        <li><a href="#lenti">Le lenti e il grafico</a></li>
+        <li><a href="#meraviglie">Le meraviglie</a></li>
+        <li><a href="#personaggi">I personaggi</a></li>
+        <li><a href="#campagne">Le campagne</a></li>
+        <li><a href="#citta">Le città che nascono</a></li>
+        <li><a href="#il-quiz">Il quiz</a></li>
+        <li><a href="#numeri">I numeri</a></li>
+        <li><a href="#limiti">Limiti</a></li>
+        <li><a href="#scena">Che cosa è messa in scena</a></li>
+        <li><a href="#verifica">La verifica</a></li>
+      </ol>
+    </nav>
+  </header>
+
+  <p id="report-error" role="alert" hidden>I numeri di questa pagina non sono arrivati. Ricarica la pagina per riprovare.</p>
+
+  <section id="fonti" aria-labelledby="fonti-title">
+    <h2 id="fonti-title">Le fonti</h2>
+    <p>Ogni file arriva dalla sua fonte una volta sola ed è conservato così com'è, con l'indirizzo, la data di scarico, l'impronta e la dimensione: con gli stessi file e la stessa data di fine dell'arco, che si passa alla preparazione ed è scritta nei file pronti (qui il <span data-report="coverage.fine" data-format="data"></span>), la preparazione rifà gli stessi numeri. Per le tabelle scritte a mano i file sono le copie delle pagine citate riga per riga, una per pagina.</p>
+    <div class="table-wrap">
+      <table id="sources">
+        <thead><tr><th scope="col">Dato</th><th scope="col">Fonte</th><th scope="col">Licenza</th><th scope="col">Scarico</th><th scope="col">File</th><th scope="col">Dove</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <h3>Attribuzioni</h3>
+    <ul class="credits">
+      <li>Dati cartografici del progetto <a href="https://www.openhistoricalmap.org/copyright">OpenHistoricalMap</a>, di pubblico dominio salvo diversa indicazione.</li>
+      <li>Dentro OpenHistoricalMap, tratti del confine sloveno: Surveying and Mapping Authority of the Republic of Slovenia, National border record (registro del confine di stato), <a href="https://creativecommons.org/licenses/by/4.0/deed.it">CC BY 4.0</a>, nella versione letta in OpenHistoricalMap il giorno dello scarico.</li>
+      <li>Dentro OpenHistoricalMap, tratti di fiumi e di costa usati come confini: Map data © <a href="https://www.openstreetmap.org/">OpenStreetMap</a> contributors, <a href="https://creativecommons.org/licenses/by-sa/2.0/deed.it">CC BY-SA 2.0</a>.</li>
+      <li>Carte storiche consultate per la tabella a mano e per le date di riferimento: W. R. Shepherd, Historical Atlas (1911), University of Texas Libraries, di pubblico dominio; carte di Wikimedia Commons, con il loro autore e la loro licenza. Quelle citate dalle date di riferimento sono nella sezione «Le date di riferimento prima del 1000»; tutte, anche quelle lette come confronto, con autore e licenza, nel file <code>ATTRIBUZIONI.md</code>.</li>
+      <li>Battaglie, campagne, coordinate delle città e delle meraviglie senza punto rappresentativo: <a href="https://www.wikidata.org/wiki/Wikidata:Licensing">Wikidata</a>, CC0.</li>
+      <li>Testi delle schede e delle campagne, contendenti, comandanti ed esito delle battaglie, anni di fondazione delle città, per Salerno l'anno discordante: <a href="https://it.wikipedia.org/">Wikipedia in italiano</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.it">CC BY-SA 4.0</a>; ogni scheda porta il link alla sua voce. Dell'incipit si tengono le prime frasi intere, entro un limite di lunghezza; la prima frase resta sempre. Si tolgono solo le virgole e i punti e virgola rimasti soli dove la voce ha un modello che il testo semplice non riporta, come la pronuncia di un nome.</li>
+      <li>Personaggi: date, luoghi, occupazioni, cariche e stato di canonizzazione da <a href="https://www.wikidata.org/wiki/Wikidata:Licensing">Wikidata</a>, CC0; attività e luoghi dei riquadri biografici ({{Bio}}) delle voci da <a href="https://it.wikipedia.org/">Wikipedia in italiano</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.it">CC BY-SA 4.0</a>. La scheda porta il link alla voce e all'elemento di Wikidata.</li>
+      <li>Anno di fondazione di Salerno: Livio, <em>Ab Urbe condita</em>, libro XXXIV, 45, nel testo latino di <a href="https://www.thelatinlibrary.com/livy/liv.34.shtml">The Latin Library</a>; se ne ricava solo l'anno, che è quello mostrato.</li>
+      <li>Anno di <span data-report="wonders.fonte_inglese"></span> meraviglie: <a href="https://en.wikipedia.org/">Wikipedia in inglese</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.it">CC BY-SA 4.0</a>; la scheda porta il link alla voce.</li>
+      <li>Punti rappresentativi di <span data-report="wonders.punti_rappresentativi"></span> opere lunghe e anni ed eventi delle perdite delle meraviglie: la pagina citata nella riga della tabella, un elemento di <a href="https://www.wikidata.org/wiki/Wikidata:Licensing">Wikidata</a>, CC0, o una voce di <a href="https://it.wikipedia.org/">Wikipedia in italiano</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.it">CC BY-SA 4.0</a>; la scheda porta il link a quella pagina, con la sua licenza per il punto.</li>
+      <li>Made with <a href="https://www.naturalearthdata.com/">Natural Earth</a>.</li>
+      <li>Confini amministrativi © ISTAT, <a href="https://creativecommons.org/licenses/by/4.0/deed.it">CC BY 4.0</a>, nella versione <a href="https://github.com/openpolis/geojson-italy">openpolis geojson-italy</a> (© Openpolis, CC BY 4.0). Dai confini si ricavano solo il comune di ogni tessera e gli elenchi di comuni, province e regioni.</li>
+      <li>Capoluoghi di provincia dall'<a href="https://www.istat.it/classificazione/codici-dei-comuni-delle-province-e-delle-regioni/">Elenco dei comuni italiani</a> © ISTAT, <a href="https://creativecommons.org/licenses/by/4.0/deed.it">CC BY 4.0</a>. Se ne ricava solo quali comuni sono capoluoghi.</li>
+      <li>We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).</li>
+      <li>
+        <details>
+          <summary>Quote e fondali: tessere Terrarium di Mapzen, con l'attribuzione che la loro pagina chiede</summary>
+          <p>Il testo chiesto dalla <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">pagina delle attribuzioni delle tessere</a>:</p>
+          <p lang="en">Mapzen · ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736 · Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017 · Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich · Canada terrain data contains information licensed under the Open Government Licence – Canada · Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers · Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration · Mexico terrain data source: INEGI, Continental relief, 2016 · New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved) · Norway terrain data © Kartverket · United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved · United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.</p>
+        </details>
+      </li>
+    </ul>
+    <p>Le stesse attribuzioni, con le licenze di three.js e dei caratteri Bodoni Moda e Titillium Web, sono nel file <code>ATTRIBUZIONI.md</code> che accompagna la pagina.</p>
+  </section>
+
+  <section id="riferimenti" aria-labelledby="riferimenti-title">
+    <h2 id="riferimenti-title">Le date di riferimento prima del 1000</h2>
+    <p>Prima del 1000, dentro l'Italia di oggi, i territori vengono dalla tabella a mano. La tabella parte da <span data-report="handtable.riferimenti.length"></span> date di riferimento fra il 900 a.C. e il 1000, scelte dove cambia almeno una tessera su venti dell'Italia di oggi, o dove chi guarda si aspetta un passaggio. Per ogni data c'è una carta, quasi sempre della penisola intera, e a ogni data ogni provincia di oggi ha uno stato oppure è dichiarata senza attribuzione, con il motivo (sezione «Limiti»). Fra una data e l'altra le righe seguono le voci e le carte citate riga per riga.</p>
+    <div class="table-wrap">
+      <table id="references">
+        <thead><tr><th scope="col">Data</th><th scope="col">Che cosa cambia</th><th scope="col">Carta e licenza</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p>Alcune carte non sono alla data esatta: mostrano un anno vicino o un periodo, come dice il loro titolo (per esempio il regno ostrogoto nel 523, per il 493). Le date e i fatti che segnano vengono anche dalle voci di Wikipedia in italiano <a href="https://it.wikipedia.org/wiki/Storia_d%27Italia">Storia d'Italia</a>, <a href="https://it.wikipedia.org/wiki/Popoli_dell%27Italia_antica">Popoli dell'Italia antica</a>, <a href="https://it.wikipedia.org/wiki/Magna_Grecia">Magna Grecia</a>, <a href="https://it.wikipedia.org/wiki/Gallia_Cisalpina">Gallia Cisalpina</a>, <a href="https://it.wikipedia.org/wiki/Regno_ostrogoto">Regno ostrogoto</a>, <a href="https://it.wikipedia.org/wiki/Guerra_gotica_(535-553)">Guerra gotica (535-553)</a>, <a href="https://it.wikipedia.org/wiki/Regno_longobardo">Regno longobardo</a>, <a href="https://it.wikipedia.org/wiki/Promissio_Carisiaca">Promissio Carisiaca</a>, <a href="https://it.wikipedia.org/wiki/Conquista_islamica_della_Sicilia">Conquista islamica della Sicilia</a> e <a href="https://it.wikipedia.org/wiki/Regno_d%27Italia_(Sacro_Romano_Impero)">Regno d'Italia (Sacro Romano Impero)</a>.</p>
+  </section>
+
+  <section id="passaggi" aria-labelledby="passaggi-title">
+    <h2 id="passaggi-title">Come si passa dai dati alla plancia</h2>
+    <ol class="steps">
+      <li><strong>La griglia.</strong> Esagoni di cinque chilometri da lato a lato, con la punta a nord e a sud, su un riquadro che comprende l'Italia con la Corsica, la Dalmazia, l'arco alpino e Malta. Una tessera è di terra se il suo centro cade sulla terra di Natural Earth; un'isola troppo piccola per contenere un centro riceve comunque la sua tessera.</li>
+      <li><strong>Il terreno.</strong> Quota e asperità si leggono dalle tessere altimetriche attorno al punto di lettura di ogni tessera e danno la classe: pianura, collina, montagna. La copertura è la classe del suolo più frequente nei pixel attorno al punto, ridotta a sei: prato, campi, bosco di latifoglie, bosco di conifere, macchia, roccia; un bosco di latifoglie in alta quota diventa di conifere. Fiumi e laghi vengono da Natural Earth, i fondali dalle quote sotto il livello del mare.</li>
+      <li><strong>L'Italia di oggi.</strong> Ogni tessera prende il comune che contiene il suo punto di lettura, e ogni comune ha almeno una tessera. Le tessere con un comune sono «l'Italia di oggi»: su di esse si misurano la copertura e le quote della legenda.</li>
+      <li><strong>I territori da OpenHistoricalMap.</strong> Le relazioni di livello 2, cioè gli stati, con le loro date di inizio e fine. La selezione per data si fa nella preparazione; i poligoni si ritagliano sul riquadro. Una tessera appartiene a una relazione se il suo punto di lettura cade nel poligono. Se due stati si sovrappongono nello stesso istante vince quello di superficie minore: il ducato dentro l'impero. Gli anni prima di Cristo, che OpenHistoricalMap conta con l'anno zero, nelle relazioni dello stato romano sono scritti senza anno zero, come in storia, e la preparazione li legge così: il 509 a.C. della Repubblica resta il 509 a.C.</li>
+      <li><strong>Livelli 3 e 4.</strong> Valgono in due casi: dentro uno stato marcato come contenitore, se vi stanno per almeno quattro quinti della loro superficie; oppure a riempimento, solo sulle tessere che in quell'istante né il livello 2 né i membri di un contenitore coprono. Ogni relazione di riempimento è stata esaminata una per una e ammessa solo se è uno stato, mai una suddivisione amministrativa.</li>
+      <li><strong>Nomi e colori.</strong> Una tabella scritta a mano porta il nome di ogni relazione al nome italiano dello stato e alla sua potenza. La potenza è la famiglia di colore: raggruppa le forme successive dello stesso stato quando cambia il nome ma non la natura.</li>
+      <li><strong>La tabella a mano.</strong> Una tabella scritta a mano dà i territori con una riga per periodo: unità (la provincia di oggi o un gruppo di comuni), stato, fonte consultata con il suo indirizzo, precisione («certa» se la fonte nomina il territorio, «approssimata» se è ricavato da una carta o da un confine che taglia la provincia). Prima del 1000, dentro l'Italia di oggi, la tabella è la fonte principale: le sue righe valgono al posto di OpenHistoricalMap, tranne nei periodi in cui OpenHistoricalMap copre bene l'Italia di oggi; lì le righe riempiono i suoi vuoti e valgono al posto di OpenHistoricalMap solo dove le voci lo smentiscono. Dal 1000 la tabella riempie i vuoti di OpenHistoricalMap; dove una riga vale al posto di OpenHistoricalMap, ha una nota che spiega perché. Una riga può anche lasciare una provincia senza stato, dove le voci citate non permettono di darla a nessuno, anche se OpenHistoricalMap ne dà uno.</li>
+      <li><strong>Lo stato di ogni tessera nel tempo.</strong> A ogni istante, per ogni tessera: prima le righe della tabella che valgono al posto di OpenHistoricalMap, poi OpenHistoricalMap (livello 2 e membri, poi il riempimento), poi le righe che ne riempiono i vuoti. Fuori dall'Italia di oggi vale solo OpenHistoricalMap. Poi, dentro e fuori dall'Italia di oggi, una tessera che resta senza stato per meno di un anno tra due attribuzioni mantiene lo stato di prima, dichiarato come continuità. La preparazione si ferma se, a un istante di cambio, la quota delle tessere dell'Italia di oggi con uno stato scende sotto la soglia (<span data-report="coverage.soglia" data-format="quota"></span>); prima del 1000 non contano le tessere delle province dichiarate senza attribuzione né quelle lasciate senza stato da una riga della tabella (sezione «Limiti»). Il risultato è lo stato iniziale più l'elenco dei cambi, diviso in tratti per era così che la pagina carichi solo quello che serve.</li>
+      <li><strong>Le battaglie.</strong> Da Wikidata le battaglie con coordinate nel riquadro. Si scartano quelle senza data, quelle con una data più vaga dell'anno e quelle fuori dall'arco di tempo. Le date che Wikidata registra nel calendario giuliano restano nel giuliano, come le scrivono le fonti. Un solo elemento per battaglia: di più date vale la più antica. Le battaglie di terra si tengono solo nell'Italia di oggi, le navali in tutto il mare della plancia. Una battaglia che non cade su una tessera di terra è navale se Wikidata la classifica come battaglia navale, anche quando i suoi paesi di oggi sono stranieri: in mare il paese è quello della costa vicina. È navale anche quella che Wikidata non colloca solo in paesi stranieri, se il suo punto non sta sulla terra di un altro paese: quando il punto sta sulla terra fuori dalle tessere, conta il paese della tessera più vicina. Tutte le altre sono di terra. Il paese e il luogo che Wikidata dà alla battaglia prevalgono sulle coordinate: si scarta la battaglia di terra i cui paesi di oggi non comprendono l'Italia né la Città del Vaticano o San Marino, le due enclavi che stanno dentro la plancia, e, se Wikidata non dà paesi di oggi, la battaglia, di terra o navale, il cui luogo ha coordinate fuori dal riquadro della plancia. Una battaglia che Wikidata classifica come navale ma il cui punto cade su una tessera di terra, sulla costa o su un'isola, si tiene o si scarta con la regola delle battaglie di terra; se resta, è navale e va in mare: prende il centro della cella di mare più vicina al suo punto, dentro il riquadro della plancia, a non meno di mezza tessera dalla costa, e il punto della fonte resta scritto accanto. Sono <span data-report="battles.spostate_in_mare.quante"></span>, spostate in media di <span data-report="battles.spostate_in_mare.km_medio" data-format="decimi"></span> km e al più di <span data-report="battles.spostate_in_mare.km_max" data-format="decimi"></span> km. Sulla terra prende il comune che contiene il suo punto, o il comune della tessera se il punto, sulla costa, non cade in nessun comune; senza comune è fuori dall'Italia di oggi e si scarta. Nome e testo vengono dalla voce di Wikipedia in italiano, quando c'è.</li>
+      <li><strong>Ere e città.</strong> Due tabelle scritte a mano, una fonte per riga; per ogni città anche la voce che dà l'anno di fondazione (sezione «Le città che nascono»).</li>
+      <li><strong>I controlli.</strong> I controlli sui file pronti verificano, tra l'altro, che ogni battaglia abbia identificativo, indirizzo, data nell'arco e coordinate nel riquadro, e che le tabelle scritte a mano siano senza errori. Verificano che a ogni data di riferimento ogni provincia di oggi abbia uno stato o sia dichiarata senza attribuzione. Verificano anche che la copertura rifatta dai file dei territori sia quella del rapporto e che, contata come al passo «Lo stato di ogni tessera nel tempo», non scenda sotto la soglia. Infine verificano che i numeri di questa pagina tornino con i file. I numeri che vengono dai dati sono calcolati dai file e letti da un rapporto, mai scritti a mano; nel testo sono scritti solo i parametri del metodo, come la misura delle tessere o la quota del campione.</li>
+    </ol>
+    <p>La pagina e la preparazione dei dati sono state realizzate con Claude Code; i dati vengono tutti da fonti citate e nessun testo della mappa è generato.</p>
+  </section>
+
+  <section id="riquadri" aria-labelledby="riquadri-title">
+    <h2 id="riquadri-title">Contendenti, comandanti ed esito</h2>
+    <p>Contendenti, comandanti ed esito di una battaglia vengono dal riquadro della sua voce di Wikipedia in italiano: il modello «Conflitto», o la sua pagina di prova «Conflitto/Sandbox», che alcune voci usano al suo posto. Del riquadro si leggono i primi due schieramenti, i loro comandanti e l'esito. I modelli che le voci mettono dentro questi campi, come le bandierine col nome di un paese, non si interpretano: li espande Wikipedia stessa, con la funzione <code>expandtemplates</code> della sua interfaccia, e dal testo che ne esce si tolgono note, immagini e marcatori; dei collegamenti resta il testo mostrato, e del collegamento di un comandante si conserva solo l'elemento di Wikidata della voce a cui porta. Contendenti e comandanti restano uno per riga, come nel riquadro; le intestazioni che finiscono con «:», come «Guelfi:», si tolgono, e una riga fatta solo di una parentesi, come «(3ª Armata)», si attacca al nome che la precede. Dell'esito si tiene la prima riga, tagliata a 200 caratteri su un confine di parola. Nessun vincitore si deduce, si riassume o si traduce: l'esito è riportato com'è scritto nella voce, e la scheda dice che viene dal riquadro della voce.</p>
+    <p>Un nome di uno schieramento si lega a una potenza della plancia solo con una riga della tabella scritta a mano, che dà il periodo e, nella nota, la voce o la fonte da cui risulta che quel nome indica proprio quello stato; mai per somiglianza del nome. Uno schieramento ha una potenza solo se tutti i suoi nomi indicano la stessa nell'anno della battaglia. La tabella comprende tutti i nomi che compaiono in almeno tre battaglie.</p>
+    <p>Le battaglie senza una voce in Wikipedia in italiano non hanno contendenti né esito: non vengono mai dedotti dalle voci in altre lingue né da altre fonti.</p>
+    <ul class="counts">
+      <li><span class="what">battaglie con una voce in italiano</span> <span data-report="battles.con_voce_it"></span></li>
+      <li><span class="what">con il riquadro dei conflitti</span> <span data-report="battles.con_riquadro"></span></li>
+      <li><span class="what">con un esito nel riquadro</span> <span data-report="battles.con_esito"></span></li>
+      <li><span class="what">con entrambi gli schieramenti legati a una potenza</span> <span data-report="battles.con_potenze"></span></li>
+      <li><span class="what">con più di due schieramenti nel riquadro (si tengono i primi due)</span> <span data-report="battles.con_piu_schieramenti"></span></li>
+      <li><span class="what">nomi diversi negli schieramenti</span> <span data-report="battles.nomi"></span></li>
+      <li><span class="what">nomi che la tabella non lega a nessuna potenza</span> <span data-report="battles.nomi_senza_potenza"></span></li>
+    </ul>
+  </section>
+
+  <section id="lenti" aria-labelledby="lenti-title">
+    <h2 id="lenti-title">Le lenti e il grafico delle potenze</h2>
+    <p>Il selettore accanto alla legenda cambia il modo di colorare la plancia. La lente scelta resta mentre il tempo scorre.</p>
+    <dl class="lenses">
+      <dt>Potenze</dt><dd>La plancia com'è: ogni tessera ha il colore della potenza che la governa nell'anno mostrato, con i confini fra gli stati; la legenda dà la quota delle tessere dell'Italia di oggi di ogni potenza.</dd>
+      <dt>Terre contese</dt><dd>Ogni tessera di terra prende una tinta secondo quante battaglie della plancia, di tutta la storia e navali comprese, sono state combattute entro 30 km dal suo centro. La scala ha cinque passi di una sola tinta, dal chiaro allo scuro: 1, da 2 a 3, da 4 a 7, da 8 a 15, 16 e oltre; senza battaglie la tessera resta senza tinta. La lente non cambia con l'anno e nasconde i confini; il riquadro della tessera dice quante sono le battaglie entro 30 km.</dd>
+      <dt>Rilievo</dt><dd>Il terreno nudo: niente tinte né confini, i cartigli delle città in un colore neutro; la legenda dà le classi del terreno e le coperture del suolo.</dd>
+    </dl>
+    <h3>Il grafico delle potenze</h3>
+    <p>Il grafico sopra la linea del tempo dà, nel tempo, la quota delle tessere dell'Italia di oggi governata da ogni potenza. Le quote sono calcolate ogni 2 anni dal <span data-report="coverage.dal" data-format="anno"></span>, più l'ultimo istante dell'arco, con lo stesso stato delle tessere che mostra la plancia. Le potenze che non arrivano mai all'1% stanno insieme in «altre», in grigio. Le tessere senza stato stanno in «senza dato», lasciato vuoto in cima: prima del 1000 sono soprattutto le province dichiarate senza attribuzione (sezione «Limiti»), e la loro quota non si ridistribuisce fra le potenze. A ogni istante potenze, «altre» e «senza dato» fanno il 100%. Le aree sono impilate nell'ordine in cui le potenze compaiono nella storia, la prima in basso. Il grafico mostra la stessa finestra di tempo della linea; un clic porta a quell'anno.</p>
+  </section>
+
+  <section id="meraviglie" aria-labelledby="meraviglie-title">
+    <h2 id="meraviglie-title">Le meraviglie</h2>
+    <p>Sulla plancia ci sono <span data-report="wonders.opere"></span> meraviglie, scritte una per riga in una tabella dell'autore: edifici e monumenti, e opere di ingegneria come ponti, strade, ferrovie e gallerie. Sono scelte fra le opere con una voce in Wikipedia in italiano, preferendo i siti UNESCO e le opere citate come simbolo della loro epoca, poi la copertura di regioni ed epoche. La scelta è dell'autore, dentro questi criteri. Le opere per tipo:</p>
+    <ul id="wonder-kinds" class="counts"></ul>
+    <h3>L'anno e il luogo</h3>
+    <p>Ogni anno viene dalla voce citata nella riga, linkata nella tabella qui sotto, che lo lega a un evento: costruzione, fine della costruzione, consacrazione, inaugurazione, ricostruzione o apertura al traffico. L'anno è di norma quello di consacrazione per le chiese e di fine della costruzione o di inaugurazione per gli altri edifici e per le opere di ingegneria; la scheda e la tabella qui sotto dicono quale evento indica l'anno, e dove le fonti divergono la nota della riga dice quale anno è stato scelto e perché. Per una strada, una ferrovia o un'altra opera costruita a tratti l'anno è quello che la voce dà all'opera, anche quando è l'apertura del primo tratto. Per <span data-report="wonders.fonte_inglese"></span> opere (<span data-report="wonders.fonte_inglese_nomi"></span>) l'anno viene dalla voce di Wikipedia in inglese, perché quella in italiano non lo scrive. Il testo della scheda è l'incipit della voce in italiano. Una meraviglia compare sulla plancia dal suo anno.</p>
+    <p>Le coordinate sono la coordinata di Wikidata della voce in italiano, la prima che Wikidata indica come preferita o, se non ce n'è, la prima non deprecata, controllata a ogni preparazione sui dati scaricati. Fanno eccezione <span data-report="wonders.punti_rappresentativi"></span> opere lunghe, fra strade, ferrovie, gallerie e canali, che non stanno in un punto solo: per loro il punto sulla plancia è un punto rappresentativo, come un portale, una stazione o il luogo da cui l'opera parte, preso dalla pagina citata nella riga, un elemento di Wikidata o una voce di Wikipedia. La colonna «Punto» della tabella porta a quella pagina, e questi punti non si confrontano con la coordinata di Wikidata. Il comune di oggi è quello che contiene il punto, o quello della sua tessera se il punto, sulla costa, non cade in nessun comune, come per le battaglie.</p>
+    <h3>Le opere perdute</h3>
+    <p>Ci sono anche opere che non esistono più, quando la voce dà l'anno in cui sono andate perdute: distrutte, crollate o demolite. Un'opera è a colori finché esiste e dall'anno della perdita diventa grigia e sfumata in trasparenza verso l'alto, restando sulla plancia; la scheda dice da quando non esiste più, con l'evento e il link alla pagina che scrive l'anno, citata nella riga. Conta solo la perdita dell'opera intera: un danno, anche grave, si legge nell'incipit ma non cambia il colore. Un'opera perduta e poi ricostruita è grigia solo negli anni in cui non c'era e torna a colori dall'anno della ricostruzione; la scheda dice l'una e l'altra cosa, con la fonte. La colonna «Perdite» della tabella dà per ognuna gli anni, l'evento e la fonte.</p>
+    <ul id="wonder-losses" class="counts">
+      <li><span class="what">opere che oggi non esistono più</span> <span data-report="wonders.scomparse"></span></li>
+      <li><span class="what">opere perdute e poi ricostruite</span> <span data-report="wonders.ricostruite"></span></li>
+    </ul>
+    <h3>Più opere nella stessa tessera e il pannello</h3>
+    <p>Più opere possono stare nella stessa tessera, che è larga 5 km: succede in <span data-report="wonders.tessere_con_piu_opere"></span> tessere. I modelli si dispongono nella tessera senza toccarsi, rimpiccioliti quanto serve ma mai sotto il 60% della loro grandezza. Il clic sulla tessera apre una scheda a elenco con le opere già costruite alla data mostrata, in ordine di anno, con in cima i loro nomi come tasti per passare dall'una all'altra. Se sulla tessera c'è anche una battaglia si apre la sua scheda, che sotto «Qui sorge anche» ha un tasto per ogni opera.</p>
+    <p>Il pannello «Meraviglie» elenca tutte le opere divise per era, con l'era della plancia aperta e in cima. Ogni voce dice anno, nome, comune di oggi e tipo; accanto al nome delle opere che oggi non esistono più c'è un segno grigio. Sopra l'elenco una casella filtra le opere per nome e i tipi fanno da interruttori, tutti accesi all'apertura della pagina: spegnere un tipo toglie le sue opere dall'elenco, non dalla plancia. Il clic su una voce porta la plancia al luogo e all'anno dell'opera e ne apre la scheda. Anche la casella «La tua città nella storia» trova le opere per nome.</p>
+    <div class="table-wrap">
+      <table id="wonders">
+        <thead><tr><th scope="col">Anno</th><th scope="col">Evento</th><th scope="col">Opera</th><th scope="col">Tipo</th><th scope="col">Comune di oggi</th><th scope="col">Voce che dà l'anno</th><th scope="col">Perdite</th><th scope="col">Punto</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="personaggi" aria-labelledby="personaggi-title">
+    <h2 id="personaggi-title">I personaggi</h2>
+    <p>Il pulsante «Personaggi» apre l'elenco delle persone della plancia: <span data-report="people.persone"></span> in tutto, <span data-report="people.nati_in_italia"></span> nate nell'Italia di oggi e <span data-report="people.comandanti_nati_altrove"></span> comandanti nati altrove. Le persone vengono da Wikidata e sono scelte con regole che valgono per tutti: chi entra, quante per era e categoria, in quale categoria. Nessuna persona è aggiunta, tolta o spostata a mano. Il testo della scheda è l'incipit della voce di Wikipedia in italiano; non ci sono fotografie né ritratti.</p>
+    <h3>Chi entra</h3>
+    <p>Entrano le persone morte, con una voce in Wikipedia in italiano e l'incipit della voce, nate in un luogo che oggi è in Italia. Il luogo di nascita è quello di Wikidata (P19), e sta nell'Italia di oggi se Wikidata gli dà l'Italia come stato, senza una data di fine; per un luogo a cui Wikidata non dà l'Italia, come molti luoghi dell'antichità, conta se il suo punto cade in un comune d'Italia. Il punto da solo non basta per un'area, cioè uno stato, un impero, una civiltà, una regione storica o una divisione amministrativa come una regione o una provincia: è un centro convenzionale, non il luogo in cui la persona è nata. Un luogo che è anche un insediamento, una città o un comune non è un'area. Un'area vale per entrare solo se Wikidata le dà l'Italia come stato e se il suo punto, quando c'è, cade in un comune d'Italia: la Toscana sì; la Gallia, che per Wikidata ha anche l'Italia fra i suoi stati ma ha il punto in Francia, no. Sulla plancia un'area non ha segno. Quando Wikidata non dà il luogo di nascita, o dà un'area, vale quello scritto nel riquadro biografico della voce italiana, il modello {{Bio}}, ma solo se porta a un centro abitato, con le stesse regole; lo stesso vale per il luogo di morte. Dal {{Bio}} vengono <span data-report="people.luoghi_da_bio.nascite"></span> luoghi di nascita e <span data-report="people.luoghi_da_bio.morti"></span> luoghi di morte.</p>
+    <p>Le date di nascita e di morte sono quelle di Wikidata (P569 e P570): fra le date di rango migliore vale la più precisa, e le date nel calendario giuliano restano nel giuliano, come per le battaglie. Quando Wikidata ne dà più d'una alla pari, vale quella che coincide con la data del {{Bio}} della voce italiana; se nessuna coincide, o se il {{Bio}} non dà una data sola, vale la più antica. Il {{Bio}} sceglie fra le date di Wikidata, non ne aggiunge una sua: le date alla pari sono <span data-report="people.date_alla_pari"></span>, e per <span data-report="people.date_alla_pari_dal_bio"></span> la scelta è quella del {{Bio}}. Quando Wikidata segna come approssimata la data scelta (qualificatore P1480, «circa»), la scheda lo scrive, per esempio «1240 circa»; l'elenco e la ricerca danno il solo anno. Le persone con almeno una data così sono <span data-report="people.con_circa"></span>. Una data deve essere nota almeno al secolo. Le date note solo al decennio o al secolo si scrivono «anni 1170» o «XII secolo», con i secoli contati come nell'uso comune anche prima di Cristo: il valore «600 a.C.» al secolo è il VI secolo a.C., dal 600 al 501 a.C.; per l'anno di metà vita valgono a metà del decennio o del secolo, ma non oltre l'altra data. Le persone con una data al decennio o al secolo sono <span data-report="people.date_decennio_secolo"></span>.</p>
+    <h3>Quante e come si scelgono</h3>
+    <p>La notorietà è il numero di edizioni di Wikipedia che hanno una voce sulla persona, contate dai collegamenti (sitelink) del suo elemento di Wikidata: la stessa misura del quiz. Entra solo chi ne ha almeno <span data-report="people.edizioni_minime"></span>. Da Wikidata arrivano <span data-report="people.candidati"></span> candidati; ne restano <span data-report="people.tenuti"></span>, e gli scartati, per motivo, sono questi:</p>
+    <ul id="people-discards" class="counts"></ul>
+    <p>Restano fuori anche <span data-report="people.senza_categoria"></span> candidati che nessuna riga della tabella delle categorie lega a una categoria (più sotto, «La categoria»).</p>
+    <p>L'obiettivo è di <span data-report="people.obiettivo"></span> persone nate nell'Italia di oggi, fissato dall'autore al punto intermedio del lavoro, quando l'elenco con il criterio applicato è stato riletto prima di costruire il pannello e la scheda. Perché l'antichità e il Medioevo non siano schiacciati dai secoli più vicini, che hanno più voci, le persone si dividono in celle: l'era della plancia che contiene il loro anno di metà vita, per la categoria. Le celle si riempiono a livelli: al primo livello entra la persona più nota di ogni cella, al secondo la seconda, e così via; a parità di edizioni passa prima l'elemento di Wikidata col numero più basso. Una cella che non ha più persone si ferma, e i posti che non riempie passano così alle altre celle e alle altre ere. Quando un livello porterebbe oltre l'obiettivo, di quel livello entrano le persone più note fino all'obiettivo. Il livello raggiunto è il <span data-report="people.livello"></span>: nessuna cella ha più di <span data-report="people.livello"></span> persone. Papi e santi hanno un tetto più basso, fissato al punto intermedio perché non prendessero troppi posti: al più <span data-report="people.tetto_papi"></span> per era, dall'<span data-report="people.tetto_papi_ere.0"></span> in poi. Non ci sono altri tetti fissati a mano. Gli scelti nati nell'Italia di oggi sono <span data-report="people.nati_in_italia"></span>, così divisi:</p>
+    <div class="table-wrap">
+      <table id="people-cells" class="numbers">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <h3>La categoria</h3>
+    <p>Ogni persona ha una sola categoria. Le categorie sono: condottieri e militari; sovrani, politici e magistrati; artisti e architetti; letterati e filosofi; scienziati, ingegneri e inventori; musicisti; cinema e spettacolo; sport; papi e santi. Le lega alle persone una tabella scritta dall'autore, che dà una categoria a un'attività, a un'occupazione, a una carica o a uno stato di canonizzazione, mai a una persona; gli stilisti, per esempio, stanno fra gli artisti. La categoria si cerca in quest'ordine:</p>
+    <ol class="steps">
+      <li>la carica di papa (P39) o uno degli stati di canonizzazione della tabella (P411), come santo, danno papi e santi;</li>
+      <li>altrimenti contano le attività scritte nel riquadro {{Bio}} della voce italiana, nell'ordine Attività, Attività2, Attività3, che è l'ordine d'importanza scelto da chi scrive la voce: vale la prima che ha una riga nella tabella;</li>
+      <li>se la voce non ha il riquadro, o nessuna sua attività ha una riga, contano le occupazioni (P106) e le cariche (P39) di Wikidata: vale la riga che viene prima nella tabella, perché l'ordine in cui Wikidata elenca le occupazioni non ha significato.</li>
+    </ol>
+    <p>Fra le persone della plancia, la categoria viene dal {{Bio}} per <span data-report="people.categoria_da_bio"></span> e da Wikidata per <span data-report="people.categoria_da_wikidata"></span>. La tabella, nel suo ordine:</p>
+    <details>
+      <summary>Le <span data-report="people.categorie.length"></span> righe della tabella delle categorie</summary>
+      <div class="table-wrap">
+        <table id="people-rules">
+          <thead><tr><th scope="col">Fonte</th><th scope="col">Valore</th><th scope="col">Etichetta</th><th scope="col">Categoria</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+    <h3>I comandanti</h3>
+    <p>Si aggiungono le persone che hanno comandato una battaglia della plancia, lette dai riquadri delle voci delle battaglie (sezione «Contendenti, comandanti ed esito»): di un comandante si tiene il collegamento alla sua voce, che porta all'elemento di Wikidata. Un comandante nato nell'Italia di oggi entra solo se ha un posto nella sua cella, come tutti: aver comandato una battaglia non basta. Un comandante nato fuori dall'Italia di oggi, o di cui né Wikidata né il {{Bio}} danno il luogo di nascita, entra fuori dalle celle se ha almeno <span data-report="people.soglia_stranieri"></span> edizioni, l'incipit della voce e una categoria. La soglia è stata fissata al punto intermedio, guardando quanti comandanti stanno sopra e sotto: tiene i più noti senza riempire l'elenco di comandanti nati altrove. Famiglie, reparti e cariche collegati nei riquadri non sono persone e non entrano.</p>
+    <ul id="commander-counts" class="counts">
+      <li><span class="what">comandanti scritti nei riquadri delle battaglie</span> <span data-report="battles.comandanti"></span></li>
+      <li><span class="what">con il collegamento alla loro voce</span> <span data-report="battles.comandanti_con_voce"></span></li>
+      <li><span class="what">elementi di Wikidata diversi a cui portano</span> <span data-report="people.comandanti.elementi"></span></li>
+      <li><span class="what">di questi, elementi che non sono persone</span> <span data-report="people.comandanti.non_persone"></span></li>
+      <li class="commander-people"><span class="what">di questi, persone morte, con la voce in italiano e le date</span> <span data-report="people.comandanti.persone"></span></li>
+      <li><span class="what">nate nell'Italia di oggi</span> <span data-report="people.comandanti.nati_in_italia"></span></li>
+      <li><span class="what">di queste, scelte nelle celle</span> <span data-report="people.comandanti.nati_in_italia_scelti"></span></li>
+      <li><span class="what">nate fuori dall'Italia di oggi o senza luogo di nascita</span> <span data-report="people.comandanti.nati_altrove"></span></li>
+      <li><span class="what">di queste, sotto la soglia di edizioni</span> <span data-report="people.comandanti_sotto_soglia"></span></li>
+      <li><span class="what">di queste, sopra la soglia ma senza l'incipit o senza una categoria</span> <span data-report="people.comandanti.sopra_soglia_esclusi"></span></li>
+      <li><span class="what">di queste, fra i personaggi</span> <span data-report="people.comandanti_nati_altrove"></span></li>
+    </ul>
+    <p>Delle <span data-report="people.persone"></span> persone, <span data-report="people.donne"></span> sono donne, secondo il sesso o genere che dà Wikidata (P21). Non c'è nessuna quota: entrano con la stessa regola di tutti.</p>
+    <h3>Il pannello, la plancia e la scheda</h3>
+    <p>Il pannello «Personaggi» elenca tutte le persone divise per era, secondo l'anno di metà vita, con l'era della plancia aperta e in cima. Ogni voce dà gli anni di vita, il nome e l'emblema della categoria. Sopra l'elenco una casella filtra le persone per nome e le categorie fanno da interruttori, tutte accese all'apertura della pagina: spegnere una categoria toglie le sue persone dall'elenco. Anche la casella «La tua città nella storia» trova le persone per nome.</p>
+    <p>Le persone non hanno segni fissi sulla plancia, per non affollarla, e non portano notizie: nel flusso delle notizie non arriva nessuna nascita. Il clic su una voce del pannello, o su una persona trovata con la ricerca, porta la plancia al luogo di nascita nell'anno di metà vita e apre la scheda. Se il luogo di nascita non è sulla plancia, porta al luogo di morte, nello stesso anno; se non lo è nemmeno quello, al luogo e all'anno della più nota fra le battaglie della plancia che la persona ha comandato, secondo il numero di edizioni; se nessuno di questi casi vale, solo all'anno di metà vita. Un luogo non è sulla plancia se è un'area, se non ha coordinate, se cade fuori dal riquadro, se cade in mare a più di una tessera dalla costa o se cade su una tessera fuori dall'Italia di oggi: la scheda lo scrive col suo nome, senza segno. A scheda aperta un segno indica il luogo di nascita e un altro il luogo di morte, quando sono sulla plancia, e sulla linea del tempo una fascia segna gli anni della vita.</p>
+    <ul class="counts">
+      <li><span class="what">persone col luogo di nascita sulla plancia</span> <span data-report="people.con_nascita_sulla_plancia"></span></li>
+      <li><span class="what">col luogo di morte sulla plancia</span> <span data-report="people.con_morte_sulla_plancia"></span></li>
+    </ul>
+    <p>Le nascite senza segno, per motivo:</p>
+    <ul id="people-unmarked-births" class="counts"></ul>
+    <p>Le morti senza segno, per motivo:</p>
+    <ul id="people-unmarked-deaths" class="counts"></ul>
+    <p>La scheda dà il nome, la categoria col suo emblema, nascita e morte con il luogo e la data alla precisione che Wikidata conosce, le battaglie della plancia comandate dalla persona, ognuna col tasto che porta al suo luogo e al suo anno, l'incipit della voce e il link alla voce e all'elemento di Wikidata. La riga delle fonti dice da dove viene ogni dato. Testo: Wikipedia in italiano; date, luoghi, occupazioni e cariche da Wikidata, oppure dal {{Bio}} della voce italiana per le attività e per i luoghi che vengono da lì; la categoria dalla tabella dell'autore. Nella scheda di una battaglia, un comandante che è fra i personaggi è un tasto che apre la sua scheda.</p>
+  </section>
+
+  <section id="campagne" aria-labelledby="campagne-title">
+    <h2 id="campagne-title">Le campagne</h2>
+    <p>Il pulsante «Campagne» apre l'elenco delle guerre che si possono seguire battaglia per battaglia. Le campagne vengono da Wikidata. Ogni battaglia della plancia appartiene alla guerra di cui Wikidata la dice parte, con la proprietà «parte di» (P361), e alle guerre di cui quella guerra è a sua volta parte, un livello solo: più in su non si sale. È una campagna solo un elemento che Wikidata classifica come guerra, conflitto armato o conquista: un periodo, un movimento o un altro evento di cui la battaglia è «parte di» non lo è, e la battaglia va alle guerre di cui quell'elemento fa parte. Una campagna ha almeno <span data-report="campaigns.min_battaglie"></span> battaglie della plancia; fra le guerre che hanno le stesse battaglie ne resta una, quella con il nome in italiano, poi quella con la voce in Wikipedia in italiano, poi quella a cui Wikidata lega direttamente più battaglie. Il nome è l'etichetta in italiano di Wikidata, o quella in inglese se manca; il testo è l'incipit della voce in italiano della guerra, se c'è, e il link porta alla voce o, senza voce, all'elemento di Wikidata.</p>
+    <p>Seguendo una campagna, la linea del tempo segna solo le sue battaglie e la plancia unisce con una linea rossa quelle già combattute, con un alone che la fa risaltare sulla terra e sul mare e un'anima chiara al centro: il rosso, e non l'azzurro, perché in mare resti visibile; con il tempo che scorre, la pagina si ferma 4 secondi su ognuna.</p>
+    <ul class="counts">
+      <li><span class="what">battaglie della plancia legate ad almeno una guerra</span> <span data-report="campaigns.battaglie_con_guerra"></span></li>
+      <li><span class="what">guerre a cui Wikidata lega direttamente le battaglie</span> <span data-report="campaigns.guerre"></span></li>
+      <li><span class="what">guerre di cui quelle sono parte, in più</span> <span data-report="campaigns.guerre_madri"></span></li>
+      <li><span class="what">elementi «parte di» che non sono guerre</span> <span data-report="campaigns.non_guerre"></span></li>
+      <li><span class="what">guerre con almeno una battaglia</span> <span data-report="campaigns.trovate"></span></li>
+      <li><span class="what">scartate perché hanno meno battaglie del minimo</span> <span data-report="campaigns.scartate_poche_battaglie"></span></li>
+      <li><span class="what">scartate perché hanno le stesse battaglie di un'altra</span> <span data-report="campaigns.scartate_stesse_battaglie"></span></li>
+      <li><span class="what">campagne sulla plancia</span> <span data-report="campaigns.tenute"></span></li>
+      <li><span class="what">con una voce in Wikipedia in italiano</span> <span data-report="campaigns.con_voce_it"></span></li>
+      <li><span class="what">battaglie in almeno una campagna</span> <span data-report="campaigns.battaglie_in_campagne"></span></li>
+    </ul>
+  </section>
+
+  <section id="citta" aria-labelledby="citta-title">
+    <h2 id="citta-title">Le città che nascono</h2>
+    <p>Le <span data-report="cities.citta"></span> città della plancia sono scritte una per riga in una tabella dell'autore, con le coordinate di Wikidata e la data di fondazione. La data è la fondazione più antica a cui la voce di Wikipedia in italiano della città dà un anno, letta nella voce citata nella riga; la nota della riga dice quale fondazione è. Per Salerno le fonti sono discordanti: l'anno mostrato viene da Livio (XXXIV, 45), che pone la deduzione della colonia romana nell'anno dei consoli Scipione Africano e Tiberio Sempronio Longo, il <span data-report="cities.elenco.8.t" data-format="anno"></span>; <a href="https://it.wikipedia.org/wiki/Salerno">la voce</a> la pone nel <span data-report="cities.elenco.8.altra.t" data-format="anno"></span>, e la scheda e la tabella qui sotto danno entrambi gli anni, ciascuno con la sua fonte. Città con fonti discordanti: <span data-report="cities.discordanti"></span>. Le date leggendarie sono segnate come «data tradizionale», e la scheda e la notizia lo dicono con «secondo la tradizione»: sono <span data-report="cities.tradizionali"></span>. Se la voce dà l'anno come approssimato («intorno al», «attorno al», «forse verso il»), la scheda scrive «circa» (<span data-report="cities.circa"></span> città) o «forse» (<span data-report="cities.forse"></span>).</p>
+    <p>Una città compare sulla plancia dal suo anno: quando il tempo, scorrendo, lo passa, l'abitato sale dalla tessera e arriva la notizia della fondazione; con un salto nel tempo compare subito. Hanno un anno <span data-report="cities.con_anno"></span> città su <span data-report="cities.citta"></span>. Di queste, <span data-report="cities.prima_dell_arco"></span> sono fondate prima del <span data-report="coverage.dal" data-format="anno"></span>: ci sono dall'inizio, senza notizia. Le altre <span data-report="cities.senza_anno"></span> non hanno un anno perché la voce non lo dà, e ci sono dall'inizio dell'arco: <span data-report="cities.senza_anno_nomi"></span>.</p>
+    <div class="table-wrap">
+      <table id="foundings">
+        <thead><tr><th scope="col">Anno</th><th scope="col">Città</th><th scope="col">Fondazione</th><th scope="col">Voce che dà l'anno</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="il-quiz" aria-labelledby="il-quiz-title">
+    <h2 id="il-quiz-title">Il quiz</h2>
+    <p>Il pulsante «Quiz» apre un turno di 12 domande: 4 facili, poi 4 medie, poi 4 difficili. Le domande sono di tre tipi, mescolati dentro ogni livello: chi governava un luogo in un anno, in che anno si combatté una battaglia, in quale regione di oggi si combatté. Le costruisce la pagina, solo dai suoi dati, tirando a sorte da un seme: lo stesso seme dà lo stesso turno, e il link del quiz, con <code>q=</code> e il seme, lo fa rifare a chi lo riceve. Il pulsante cerca un turno senza domande già poste nella stessa visita, e in un turno una battaglia compare una volta sola, finché i dati lo permettono. Le parole delle domande e i messaggi finali sono scritti dall'autore; le risposte vengono dai dati, e dopo ogni risposta la pagina mostra quella giusta con la sua fonte. Alla fine un messaggio dice com'è andata, in sette fasce secondo le risposte giuste.</p>
+    <h3>La difficoltà</h3>
+    <p>Per le battaglie la difficoltà è la notorietà: quante edizioni di Wikipedia hanno una voce sulla battaglia, contate dai collegamenti (sitelink) del suo elemento di Wikidata. Le <span data-report="quiz.battaglie"></span> battaglie, dalla più nota alla meno nota, sono divise in tre terzi: il primo dà le domande facili, il secondo le medie, il terzo le difficili. Per «chi governava» il livello dice dove sta il luogo: una città della plancia nelle domande facili, un capoluogo di provincia nelle medie (i capoluoghi sono quelli dell'«Elenco dei comuni italiani» dell'ISTAT), un comune qualsiasi nelle difficili; e quanto sono vicine le scelte sbagliate. Per «dove» il livello dice anche quanto sono vicine le regioni sbagliate.</p>
+    <div class="table-wrap">
+      <table id="quiz-levels" class="numbers">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <h3>Le tre domande</h3>
+    <dl class="lenses">
+      <dt>Chi governava</dt><dd>Luogo e anno sono tirati a sorte nell'arco; una città entra solo dall'anno della sua fondazione. La risposta giusta è lo stato che governa la tessera del luogo in quell'anno, come lo mostra la plancia, e la domanda si pone solo se ha una fonte da mostrare: la carta di OpenHistoricalMap di quel luogo e di quell'anno, solo dopo Cristo perché la carta non si apre su un anno avanti Cristo, oppure la voce citata dalla riga «certa» della tabella a mano che dà quello stato a quel luogo (le righe «certe» con uno stato sono <span data-report="quiz.righe_certe"></span>). La domanda non si pone dove OpenHistoricalMap dà alla tessera, nello stesso istante, due stati diversi di livello 2, come a Rovigo nel 1031 lo Stato della Chiesa e il Sacro Romano Impero: lì la fonte non dice chi governava. Le tre scelte sbagliate sono stati che in quell'anno governano almeno l'1% delle tessere dell'Italia di oggi: nelle domande facili stati che non confinano con quello giusto, nelle medie stati qualsiasi, nelle difficili prima quelli che confinano.</dd>
+      <dt>In che anno</dt><dd>Solo battaglie con una voce in Wikipedia in italiano, che è la fonte mostrata. Il nome perde la precisazione finale tra parentesi, se contiene cifre, perché darebbe la risposta; le battaglie con altre cifre nel nome restano fuori. Le scelte sono quattro anni: quelli sbagliati sono lontani dal giusto almeno 50, 25 o 10 anni secondo il livello, e non più di 150, e non sono mai l'anno di un'altra battaglia con lo stesso nome.</dd>
+      <dt>Dove</dt><dd>La domanda è «&lt;battaglia&gt;: in quale regione di oggi si combatté?», con il nome della battaglia trattato come nell'«In che anno». Solo battaglie di terra, che hanno sempre un comune. Le scelte sono quattro regioni di oggi, con i nomi dell'ISTAT; la giusta è la regione del comune della battaglia. Le tre sbagliate: nelle domande facili regioni che non confinano con quella giusta, nelle medie regioni qualsiasi, nelle difficili prima quelle che confinano. Due regioni confinano se una tessera dell'una tocca una tessera dell'altra sulla plancia. Resta fuori la battaglia il cui nome contiene il nome di una regione, che darebbe la risposta; per le regioni dal nome doppio vale ogni parte, come Romagna o Alto Adige, e per Valle d'Aosta anche Aosta. Dopo la risposta la plancia va sul luogo e apre la scheda della battaglia; la fonte è la sua voce in italiano o, senza voce, il suo elemento di Wikidata.</dd>
+    </dl>
+    <h3>Che cosa il quiz non usa</h3>
+    <p>Il quiz pone solo domande a cui rispondono i dati della pagina con una fonte da mostrare. Per questo lascia fuori:</p>
+    <ul>
+      <li>le tessere con lo stato da una riga «approssimata» della tabella a mano, quelle che tengono lo stato di prima per continuità e quelle senza stato;</li>
+      <li>prima di Cristo, gli stati che vengono da OpenHistoricalMap;</li>
+      <li>come scelte sbagliate, gli stati sotto l'1% dell'Italia di oggi in quell'anno, e del tutto gli anni in cui meno di quattro stati ci arrivano;</li>
+      <li>nelle domande «chi governava», i luoghi e gli anni in cui OpenHistoricalMap dà alla tessera due stati diversi di livello 2 (<span data-report="quiz.doppi_ohm"></span> tratti di tessera);</li>
+      <li>nelle domande «dove», le battaglie navali e quelle col nome di una regione (<span data-report="quiz.nome_con_regione"></span>);</li>
+      <li>le battaglie senza voce in italiano (<span data-report="quiz.senza_voce_it"></span>) e quelle con cifre nel nome nelle domande «in che anno».</li>
+    </ul>
+  </section>
+
+  <section id="numeri" aria-labelledby="numeri-title">
+    <h2 id="numeri-title">I numeri</h2>
+
+    <h3>Battaglie</h3>
+    <p>Da Wikidata ne arrivano <strong data-report="battles.raccolte"></strong>. Ne restano sulla plancia <strong data-report="battles.tenute"></strong>, di cui <span data-report="battles.navali"></span> navali; le scartate sono <strong data-report="battles.scartate"></strong>, per questi motivi:</p>
+    <ul id="discards" class="counts"></ul>
+    <p>Delle battaglie tenute, <span data-report="battles.con_voce_it"></span> hanno una voce in Wikipedia in italiano e <span data-report="battles.con_testo"></span> un testo nella scheda; <span data-report="battles.con_guerra"></span> sono legate a una guerra.</p>
+
+    <h3>Copertura nel tempo</h3>
+    <figure id="coverage-chart">
+      <ul class="chart-key" aria-hidden="true">
+        <li><span class="swatch line"></span>copertura</li>
+        <li><span class="swatch line-net"></span>esclusi i vuoti dichiarati</li>
+        <li><span class="swatch threshold"></span>soglia</li>
+      </ul>
+      <figcaption id="coverage-caption">Quota delle tessere dell'Italia di oggi che hanno uno stato, a ognuno dei <span data-report="coverage.istanti.length"></span> istanti in cui cambia qualcosa, dal <span data-report="coverage.dal" data-format="anno"></span> al <span data-report="coverage.al" data-format="anno"></span>. La linea dorata è la copertura: il minimo, nel <span data-report="coverage.minima.0" data-format="anno"></span>, è <strong data-report="coverage.minima.1" data-format="quota"></strong>. La linea chiara è la stessa quota senza le tessere delle province dichiarate senza attribuzione né quelle lasciate senza stato da una riga della tabella: il minimo, nel <span data-report="coverage.minima_senza_limiti.0" data-format="anno"></span>, è <strong data-report="coverage.minima_senza_limiti.1" data-format="quota"></strong>. Dal 1000 le due linee coincidono. La linea tratteggiata è la soglia: se la linea chiara scende sotto, la preparazione si ferma.</figcaption>
+    </figure>
+    <p>Da dove viene lo stato di ogni tessera, in tessere × anni: ogni tessera della plancia, dentro e fuori dall'Italia di oggi, conta per gli anni in cui ha quell'origine.</p>
+    <div class="table-wrap">
+      <table id="origins" class="numbers">
+        <thead><tr><th scope="col">Origine</th><th scope="col">Tessere × anni</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">OpenHistoricalMap</th><td data-report="coverage.origini_tessere_anni.1"></td></tr>
+          <tr><th scope="row">Tabella a mano, riga «certa»</th><td data-report="coverage.origini_tessere_anni.2"></td></tr>
+          <tr><th scope="row">Tabella a mano, riga «approssimata»</th><td data-report="coverage.origini_tessere_anni.3"></td></tr>
+          <tr><th scope="row">Continuità (vuoto della fonte di meno di un anno)</th><td data-report="coverage.origini_tessere_anni.4"></td></tr>
+          <tr><th scope="row">Nessuno stato</th><td data-report="coverage.origini_tessere_anni.0"></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>OpenHistoricalMap</h3>
+    <p>Relazioni di livello 2 nel riquadro con una data d'inizio: <span data-report="ohm.livello2.elenco"></span>; selezionate per l'arco di tempo <span data-report="ohm.livello2.selezionate"></span>, con un poligono valido <span data-report="ohm.livello2.poligoni"></span>. Entrano nella plancia <span data-report="ohm.usate.livello 2.relazioni"></span> relazioni di livello 2, <span data-report="ohm.usate.membro.relazioni"></span> membri di un contenitore e <span data-report="ohm.usate.riempimento.relazioni"></span> relazioni di riempimento. Una relazione può avere più di un ruolo e conta una volta per ognuno: <span data-report="ohm.in_piu_ruoli"></span> ne hanno più di uno, e per questo la somma dei ruoli supera le <span data-report="ohm.totale.relazioni"></span> relazioni usate.</p>
+
+    <h3>Tabella a mano</h3>
+    <p>Righe: <strong data-report="handtable.righe"></strong>, contate qui sotto per periodo secondo l'anno in cui cominciano. Prima del 1000 il lavoro è stato diviso in tre parti, scritte e verificate una dopo l'altra: sono i primi tre periodi della tabella qui sotto. Le righe divise o aggiunte con le correzioni dopo la verifica contano nel periodo in cui cominciano: per questo ognuno dei tre ha più righe di quante ne contava la verifica (sezione «La verifica»).</p>
+    <div class="table-wrap">
+      <table id="hand-periods" class="numbers">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="limiti" aria-labelledby="limiti-title">
+    <h2 id="limiti-title">Limiti</h2>
+    <ul class="limits">
+      <li><strong>La copertura del suolo è quella di oggi.</strong> Boschi, campi, macchia e roccia vengono da una classificazione da satellite di un anno recente e valgono per tutta la storia: la plancia del <span data-report="coverage.dal" data-format="anno"></span> ha i boschi e i campi di oggi. Le <span data-report="sources.2.tessere_senza_voto.tessere"></span> tessere senza un pixel classificato attorno al punto di lettura (<span data-report="sources.2.tessere_senza_voto.di_lago"></span> di lago) diventano prato.</li>
+      <li><strong>La tabella a mano è un'approssimazione e copre solo l'Italia di oggi.</strong> Le sue unità sono le province e i comuni di oggi, non i confini dell'epoca: <span data-report="handtable.per_precisione.approssimata"></span> righe su <span data-report="handtable.righe"></span> sono «approssimate», cioè danno a uno stato un territorio più largo o più stretto di quello che la fonte nomina.</li>
+      <li><strong>Prima del 1000, province intere.</strong> Per l'antichità e l'alto Medioevo le fonti danno di rado un confine: nominano un popolo, una regione storica, la terra attorno a una città. La tabella dà allora a uno stato o a un popolo la provincia intera di oggi, di solito a chi ne tiene la parte maggiore. Delle <span data-report="handtable.prima_del_1000.righe"></span> righe che cominciano prima del 1000, <span data-report="handtable.prima_del_1000.per_precisione.approssimata"></span> sono «approssimate».</li>
+      <li><strong>I popoli non sono stati.</strong> Prima di Roma, e accanto a Roma, la plancia colora i popoli dell'Italia antica (Etruschi, Sanniti, Celti, Liguri e gli altri) come le fonti li nominano: il colore segna l'area in cui le fonti dicono che vivevano, non un confine né un governo.</li>
+      <li><strong>Alleati e annessioni.</strong> Gli alleati di Roma hanno il colore di Roma dalla data dell'alleanza, come nelle carte della conquista romana usate: la plancia non distingue il territorio di Roma da quello dei suoi alleati. Una terra conquistata conta da quando la fonte la dice annessa, anche se una parte dei suoi abitanti si ribellava ancora. Allo stesso modo la Sardegna resta bizantina fino al 1000, come appartenenza di diritto, anche se le voci la dicono autonoma di fatto già da prima.</li>
+      <li><strong>Province senza attribuzione.</strong> Dove nessuna fonte consultata permette di dare una provincia a uno stato o a un popolo, le sue tessere restano senza stato. Succede a <span data-report="handtable.limiti.province"></span> province di oggi, in <span data-report="handtable.limiti.casi"></span> casi (una provincia a una data di riferimento), dal <span data-report="handtable.limiti.dal" data-format="anno"></span> al <span data-report="handtable.limiti.al" data-format="anno"></span>; il motivo, tratto dalle fonti, è annotato per ognuno dall'autore. Altre <span data-report="handtable.senza_stato"></span> righe della tabella lasciano una provincia senza stato per un periodo. I vuoti non si riempiono con le culture archeologiche. Per questo la copertura scende: nel <span data-report="coverage.minima.0" data-format="anno"></span> ha uno stato il <span data-report="coverage.minima.1" data-format="quota"></span> delle tessere dell'Italia di oggi. Senza le tessere di queste province e di queste righe la quota non scende mai sotto il <span data-report="coverage.minima_senza_limiti.1" data-format="quota"></span> (grafico «Copertura nel tempo»).</li>
+      <li><strong>Livelli 3 e 4 a riempimento.</strong> <span data-report="ohm.usate.riempimento.relazioni"></span> relazioni che OpenHistoricalMap non mette al livello degli stati riempiono le tessere che nessuno stato di livello 2 copre. Sono esaminate una per una, ma in quelle tessere la plancia mostra un dominio che la fonte classifica sotto gli stati.</li>
+      <li><strong>Vuoti brevi riempiti con lo stato precedente.</strong> Dove la fonte lascia una tessera senza stato per meno di un anno tra due attribuzioni, la tessera tiene lo stato di prima e il riquadro lo dice. Ne vengono <span data-report="coverage.continuita_tessere_anni"></span> tessere × anni.</li>
+      <li><strong>Licenze di OpenHistoricalMap.</strong> La fonte dedica i suoi dati al pubblico dominio con CC0, salvo diversa indicazione nell'etichetta <code>license</code> dei singoli elementi. Delle <span data-report="ohm.totale.relazioni"></span> relazioni usate, <span data-report="ohm.totale.con_licenza"></span> dichiarano una licenza e <span data-report="ohm.totale.senza_licenza"></span> no. Le etichette trovate, con il numero di relazioni:
+        <ul id="ohm-licenses" class="counts"></ul>
+        Si sono lette anche le etichette delle vie che formano i confini delle relazioni usate, com'erano il giorno dello scarico. Sulla plancia arrivano due gruppi di vie sotto licenza: tratti del confine della Slovenia di oggi, dall'autorità geodetica slovena (CC BY 4.0), e tratti di fiumi e di costa che OpenHistoricalMap ha importato da OpenStreetMap (CC BY-SA 2.0); le loro attribuzioni sono nella sezione «Le fonti», sotto «Attribuzioni». Le altre vie con una licenza CC BY cadono fuori dal riquadro della plancia.</li>
+      <li><strong>Battaglie senza voce in italiano.</strong> Delle <span data-report="battles.tenute"></span> battaglie sulla plancia, <span data-report="battles.con_voce_it"></span> hanno una voce in Wikipedia in italiano. Le altre si mostrano col nome di Wikidata, senza testo, senza contendenti e senza esito.</li>
+      <li><strong>Contendenti ed esito come li scrive la voce.</strong> Il riquadro lo scrivono gli autori della voce: l'esito si mostra anche quando è incerto, discusso o di parte, e non si confronta con altre fonti. <span data-report="battles.nomi_senza_potenza"></span> nomi degli schieramenti su <span data-report="battles.nomi"></span> non sono legati a nessuna potenza: basta uno di questi nomi perché il gruppo di soldatini del suo schieramento resti in un colore neutro.</li>
+      <li><strong>Fuori dall'Italia di oggi solo ciò che dà la fonte.</strong> La tabella a mano non va oltre i confini di oggi: in Corsica, in Dalmazia e sull'arco alpino i territori ci sono solo dove li dà OpenHistoricalMap, più la continuità sui suoi vuoti di meno di un anno; altrimenti le tessere restano senza tinta. Le battaglie di terra fuori dall'Italia di oggi non si mostrano, e nemmeno quelle il cui punto cade su una tessera fuori dall'Italia di oggi, navali comprese; le altre navali sì, in tutto il mare della plancia, anche davanti a coste straniere.</li>
+      <li><strong>Due calendari prima del 1582.</strong> OpenHistoricalMap scrive le date prima della riforma del 1582 nel calendario gregoriano esteso all'indietro; la tabella a mano e le battaglie le scrivono, come le fonti, nel giuliano: per lo stesso fatto lo scarto va da 6 giorni attorno al 1000 a 10 nel Cinquecento.</li>
+      <li><strong>La verifica vale per le righe di allora.</strong> Prima del 1000 ogni campione è stato estratto dalle righe scritte fino a quel momento: <span data-report="verification.tappa_2.blocchi.2.3.righe_estraibili"></span>, <span data-report="verification.tappa_2.blocchi.2.4.righe_estraibili"></span> e <span data-report="verification.tappa_2.blocchi.2.5.righe_estraibili"></span> righe nelle tre parti del lavoro. Le righe divise, aggiunte o riscritte con le correzioni sono venute dopo e non sono passate da un nuovo campione del verificatore. In tutte e tre le parti le ha riviste la revisione del lavoro, a campione e con controlli automatici.</li>
+      <li><strong>Le campagne sono quelle che Wikidata collega.</strong> Una battaglia entra in una campagna solo se Wikidata la dice parte di quella guerra, direttamente o attraverso un'altra guerra; una battaglia di cui Wikidata non dice la guerra resta fuori da ogni campagna, e un elemento che Wikidata non classifica come guerra, conflitto armato o conquista non diventa campagna, anche quando raccoglie molte battaglie. Una campagna comprende solo le battaglie della plancia: delle <span data-report="battles.tenute"></span>, <span data-report="campaigns.battaglie_in_campagne"></span> stanno in almeno una campagna. <span data-report="campaigns.nome_non_italiano"></span> campagne hanno il nome in inglese, perché Wikidata non ne dà uno in italiano.</li>
+      <li><strong>Le date di fondazione sono quelle della voce.</strong> La data mostrata è quella che la voce in italiano dà alla fondazione più antica, anche quando è leggendaria o approssimata, e non si confronta con altre fonti, salvo dove la voce si contraddice: per Salerno le fonti sono discordanti, l'anno mostrato è quello di Livio e la scheda dà anche quello della voce. Una città senza anno nella voce c'è dall'inizio dell'arco: la plancia non sa dire quando è nata.</li>
+      <li><strong>Il punto rappresentativo non è il tracciato.</strong> Una strada, una ferrovia, una galleria o un canale stanno sulla plancia in un solo punto, scelto con la sua fonte: la plancia non mostra dove passa l'opera, e il comune e la tessera sono quelli di quel punto.</li>
+      <li><strong>L'anno di un'opera lunga è quello che la voce le dà.</strong> Per un'opera costruita a tratti la voce dà spesso l'anno dell'inaugurazione o dell'apertura del primo tratto: la plancia mostra l'opera intera da quell'anno, anche se i lavori sono continuati dopo.</li>
+      <li><strong>La notorietà è un conteggio.</strong> Il livello di una domanda su una battaglia dipende da quante edizioni di Wikipedia hanno una voce su di essa, non da quanto la battaglia è nota in Italia: una battaglia con poche voci in altre lingue finisce fra le difficili.</li>
+      <li><strong>Il luogo di nascita dei personaggi è quello di Wikidata, e l'Italia è quella di oggi.</strong> Una persona entra se il luogo che Wikidata, o in mancanza il {{Bio}}, dà come luogo di nascita sta oggi in Italia: conta lo stato di oggi di quel luogo, non quello dell'epoca. Chi è nato in un luogo che oggi è fuori dall'Italia resta fuori, salvo che sia fra i comandanti nati altrove; un luogo sbagliato o mancante in Wikidata porta una persona dentro o fuori l'elenco.</li>
+      <li><strong>Le date e i luoghi dei personaggi sono quelli di Wikidata.</strong> Alcuni hanno come solo riferimento un'altra edizione di Wikipedia, e la voce italiana, che si legge nella stessa scheda, può dire altro. Il {{Bio}} della voce sceglie fra le date che Wikidata dà alla pari e dà il luogo quando Wikidata non lo dà o dà un'area: non corregge una data o un luogo che Wikidata dà da solo.</li>
+      <li><strong>La notorietà dei personaggi è un conteggio.</strong> Le edizioni di Wikipedia dicono in quante lingue una persona ha una voce, non quanto è stata importante: chi ha voci in molte lingue passa davanti a chi è noto soprattutto in Italia.</li>
+      <li><strong>I comandanti sono quelli che i riquadri collegano.</strong> Un comandante nato altrove è fra i personaggi solo se il riquadro della voce di una battaglia collega la sua voce: un comandante scritto senza collegamento, o una battaglia senza voce in italiano o senza riquadro, non porta nessuno.</li>
+      <li><strong>Una sola categoria per persona.</strong> Chi ha fatto più cose sta nella categoria che dà la regola: una persona con la carica di papa o uno stato di santo sta fra i papi e i santi anche se il {{Bio}} la dice filosofo o scrittore, e le altre attività non si vedono nell'elenco.</li>
+      <li><strong>Wikipedia è una fonte terziaria.</strong> Molte righe della tabella a mano citano voci di Wikipedia. La verifica dice se la voce citata sostiene la riga, non se il fatto è storicamente vero.</li>
+    </ul>
+  </section>
+
+  <section id="scena" aria-labelledby="scena-title">
+    <h2 id="scena-title">Che cosa è messa in scena</h2>
+    <p>Luogo, data e nome delle battaglie, le guerre di cui fanno parte, chi governa ogni tessera, gli anni di fondazione delle città, quote, classi e coperture sono dati. Tutto il resto è il modo di mostrarli.</p>
+    <ul class="limits">
+      <li><strong>I soldatini.</strong> Ogni battaglia di terra ha due gruppi di sei soldatini, uno per schieramento. Un gruppo prende il colore della potenza a cui la tabella lega il suo schieramento (sezione «Contendenti, comandanti ed esito»); senza potenza prende uno di due colori neutri fissi. Se una sola parte ha una potenza, l'altra prende il colore neutro più lontano da quello della potenza; se le due parti hanno la stessa potenza, come in una guerra civile, il secondo gruppo è neutro. I soldatini non dicono quanti erano né chi ha vinto. La foggia cambia con l'epoca della battaglia: antica, medievale, moderna, ottocentesca, novecentesca. Sono modelli originali fatti di forme semplici.</li>
+      <li><strong>Lampo e anello.</strong> Segnano il luogo e il momento della battaglia. Alle velocità alte la scena si riduce a loro; le battaglie navali hanno sempre e solo lampo e anello. Il segnalino che resta sulla tessera dice che lì c'è stata una battaglia. Finché la scheda di una battaglia è aperta, un alone dorato grande quanto la sua tessera, il contorno della tessera e un fascio di luce ne indicano il punto, anche mentre il tempo scorre oltre la sua data; il segno non dice nulla della battaglia.</li>
+      <li><strong>I suoni.</strong> Quando si sceglie una battaglia parte un suono di pochi secondi, uno per foggia: il corno di guerra dei Celti (carnyx), passi di una schiera e cozzo d'armi per l'antichità, cavallo e spade per il Medioevo, archibugi e cannone per l'età moderna, artiglieria e fucileria per l'Ottocento, sirena antiaerea e una piccola esplosione per il Novecento. Non sono registrazioni di quella battaglia né di quell'epoca: sono pezzi di registrazioni libere di Wikimedia Commons, tagliati e mescolati. Il comando «Suono» li spegne. Le registrazioni usate:
+        <ul id="sounds" class="sounds"></ul>
+      </li>
+      <li><strong>Alberi, campi, alture e vette.</strong> Vengono dalla classe, dalla quota e dalla copertura di oggi di ogni tessera; la loro disposizione è tirata a sorte, sempre nello stesso modo. Non sono il paesaggio di nessuna epoca.</li>
+      <li><strong>Le meraviglie.</strong> Ogni meraviglia ha il modellino del suo tipo: tempio, anfiteatro, acquedotto, basilica, torre, castello, palazzo, cupola, ponte, strada, diga, ferrovia, porto, galleria o canale (il Pantheon e la cupola del Brunelleschi hanno lo stesso). Sono modelli originali a pochi poligoni, costruiti nel codice con forme semplici, nessuno scaricato: dicono il tipo dell'opera, non la sua forma. Una strada è un tratto di selciato con un miliario, una ferrovia un tratto di binario con una locomotiva, nel punto rappresentativo, non lungo il tracciato. Ogni tipo ha la sua scala, fino a un raggio di 1,4 km o all'altezza del segnalino delle battaglie, perché il modello si legga a una distanza media della camera. Quando il tempo, scorrendo, passa l'anno della meraviglia, il modello sale dalla tessera in un secondo e arriva la notizia; con un salto nel tempo compare subito. Sta a lato del centro della tessera, accanto al segnalino delle battaglie. Negli anni in cui l'opera non c'era il modello resta al suo posto, tinto di un grigio di pietra spenta, uguale per tutti i tipi, e sfumato in trasparenza verso l'alto. Dall'anno della prima opera di una tessera, il rilievo, gli alberi e i campi che starebbero sotto i modelli si tolgono, e il nome di una città che li coprirebbe si alza sopra di loro; prima di quell'anno la tessera è com'era. I modelli non si cliccano: si clicca la tessera.</li>
+      <li><strong>Gli emblemi e i segni dei personaggi.</strong> Ogni categoria ha un emblema originale a pochi tratti, nello stile di quelli del quiz: dice la categoria, niente della persona. I segni di nascita e di morte sulla plancia e la fascia della vita sulla linea del tempo hanno due colori fissi, gli stessi della scheda: indicano luoghi e anni, nient'altro.</li>
+      <li><strong>Gli abitati.</strong> Ogni città ha lo stesso modellino, che non dice nulla della sua grandezza o della sua forma; il cartiglio porta il colore di chi governa la tessera in quell'anno. L'abitato che sale dalla tessera segna l'anno della fondazione, non il modo in cui la città è nata.</li>
+      <li><strong>La campagna seguita.</strong> La linea che unisce le battaglie già combattute di una campagna va da un luogo all'altro in ordine di data: non è il percorso di nessun esercito.</li>
+      <li><strong>Gli emblemi del quiz.</strong> Ogni fascia del messaggio finale ha un emblema originale a pochi tratti; non dice nulla dei dati.</li>
+      <li><strong>Tinte, confini e lampeggio.</strong> Ogni potenza ha un colore fisso, scelto a mano o ricavato dal suo nome; raggruppare più stati in una potenza è una scelta di presentazione, scritta in una tabella dell'autore. Il lampeggio segna le tessere che cambiano padrone.</li>
+    </ul>
+  </section>
+
+  <section id="verifica" aria-labelledby="verifica-title">
+    <h2 id="verifica-title">La verifica</h2>
+    <p>Un verificatore indipendente ha controllato a campione le righe della tabella a mano. Il mandato conteneva solo le righe (periodo, unità, stato, fonte) e una domanda: la fonte citata sostiene questa attribuzione? Ha letto il testo delle voci e le carte citate, senza le conclusioni di chi ha compilato la tabella. Il verdetto per ogni riga è uno di questi:</p>
+    <dl class="verdicts">
+      <dt>confermata</dt><dd>la fonte sostiene stato, territorio e date.</dd>
+      <dt>in parte</dt><dd>la fonte ne sostiene solo una parte. Quasi sempre perché la provincia o il gruppo di comuni di oggi è più largo di ciò che la fonte nomina: la città, il contado, una regione storica. Più di rado perché gli estremi delle date non vengono dalla fonte, o perché il nome dello stato è un'interpretazione.</dd>
+      <dt>smentita</dt><dd>la fonte dice un fatto diverso.</dd>
+      <dt>non verificabile</dt><dd>la fonte tace sul territorio o sul periodo.</dd>
+    </dl>
+
+    <h3>Le righe dal 1000 a oggi</h3>
+    <p>Il giorno <span data-report="verification.data" data-format="data"></span> il verificatore ha controllato un campione di <strong data-report="verification.campione"></strong> righe, estratte a sorte con il seme <span data-report="verification.seme" data-format="cifre"></span> dalle <span data-report="verification.righe_tabella"></span> righe che la tabella aveva allora (oggi sono <span data-report="handtable.righe"></span>).</p>
+    <div class="table-wrap">
+      <table id="verdicts" class="numbers">
+        <thead><tr><th scope="col">Verdetto</th><th scope="col">Righe</th><th scope="col">Corrette dopo la verifica</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p>Le righe corrette sono <strong data-report="verification.corrette"></strong>: date, unità, stato o fonte cambiati dopo aver letto la fonte, oppure la riga passata a valere al posto di OpenHistoricalMap o solo nei suoi vuoti. Sono le righe <span data-report="verification.righe_corrette" data-format="cifre"></span> della tabella com'era allora. Smentite: <span data-report="verification.quota_smentite" data-format="quota"></span> del campione. Soglia oltre la quale si ricontrollano tutte le righe dei periodi coinvolti: <span data-report="verification.soglia_smentite" data-format="quota"></span>. Le fonti lette per correggere hanno portato a correggere anche alcune righe fuori dal campione, che non entrano in questi conteggi. Le righe «in parte» non corrette restano come sono: sono approssimazioni dichiarate nella riga, o date ed etichette che le righe vicine rendono coerenti.</p>
+
+    <h3>Le righe dal 900 a.C. al 1000</h3>
+    <p>Le righe prima del 1000 sono state scritte in tre parti del lavoro, e ogni parte ha avuto la sua verifica appena finita, con lo stesso metodo: un campione del 10% delle righe della parte com'erano alla fine della scrittura, almeno 30, estratte a sorte. In tutte e tre le parti il verificatore ha letto anche le note della tabella per capire il contesto (nelle prime due solo per una parte del campione); lo ha dichiarato e non le ha usate come prova.</p>
+    <div class="table-wrap">
+      <table id="verdicts-early" class="numbers">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p>In tutto il verificatore ha controllato <strong data-report="verification.tappa_2.campione"></strong> righe; le smentite sono <span data-report="verification.tappa_2.per_verdetto.smentita"></span>, il <span data-report="verification.tappa_2.quota_smentite" data-format="quota"></span> del campione, sotto la soglia del <span data-report="verification.tappa_2.soglia_smentite" data-format="quota"></span>. Le righe corrette sono <strong data-report="verification.tappa_2.corrette"></strong>; le correzioni sono state estese alle righe dello stesso tipo fuori dal campione, che non entrano in questi conteggi. Altre <span data-report="verification.tappa_2.tenute"></span> righe sono rimaste com'erano per scelte di metodo (smentite fra queste: <span data-report="verification.tappa_2.tenute_per_verdetto.smentita"></span>): per esempio una provincia della Sardegna conta come romana dall'annessione, anche se le voci dicono che le tribù dell'interno si ribellavano ancora.</p>
+
+    <h3>Le meraviglie e gli esiti delle battaglie</h3>
+    <div id="verifica-tappa-3">
+      <p>Il giorno <span data-report="verification.tappa_3.parti.meraviglie.data" data-format="data"></span> lo stesso verificatore, con un mandato senza conclusioni, ha controllato due cose. Delle meraviglie, tutte le <span data-report="verification.tappa_3.parti.meraviglie.righe_tabella"></span> righe della tabella: se l'anno sta nella voce citata e che cosa indica, se le coordinate cadono sul monumento (con Wikidata e con OpenStreetMap) e se il comune mostrato è quello giusto. Degli esiti, <span data-report="verification.tappa_3.parti.esiti.campione"></span> battaglie estratte a sorte con il seme <span data-report="verification.tappa_3.parti.esiti.seme" data-format="cifre"></span> fra le <span data-report="verification.tappa_3.parti.esiti.righe_tabella"></span> che hanno un esito: se esito, contendenti e comandanti sono quelli del riquadro della voce di oggi.</p>
+      <div class="table-wrap">
+        <table id="verdicts-late" class="numbers">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p>Le meraviglie smentite sono <span data-report="verification.tappa_3.parti.meraviglie.per_verdetto.smentita"></span>, tutte sul comune, con anno e coordinate giusti. Le opere smentite (<span data-report="verification.tappa_3.parti.meraviglie.elementi_smentiti"></span>) stavano già sulla loro tessera, ma il comune mostrato era quello del centro della tessera, che cade in un comune vicino. Sono state corrette: ora il comune è quello che contiene il punto dell'opera. Gli esiti sono confermati tutti. In <span data-report="verification.tappa_3.parti.esiti.corrette"></span> battaglie del campione, però, intestazioni del riquadro come «Guelfi:» e parentesi come «(Massenzio)» o «(3ª Armata)» comparivano come contendenti o comandanti a sé: ora le intestazioni sono tolte e le parentesi stanno attaccate al nome che le precede, in tutte le battaglie. Sono le battaglie corrette dopo la verifica.</p>
+    </div>
+
+    <h3>Le date di fondazione e le domande del quiz</h3>
+    <div id="verifica-tappa-4">
+      <p>Il giorno <span data-report="verification.tappa_4.parti.fondazioni.data" data-format="data"></span> lo stesso verificatore, con un mandato senza conclusioni, ha controllato due cose. Delle città, tutte le <span data-report="verification.tappa_4.parti.fondazioni.righe_tabella"></span> righe della tabella con un anno di fondazione: se l'anno sta nella voce citata, se è la fondazione più antica a cui la voce dà un anno e se la nota della riga dice quale fondazione è. Del quiz, <span data-report="verification.tappa_4.parti.domande.campione"></span> domande scelte con il seme <span data-report="verification.tappa_4.parti.domande.seme" data-format="cifre"></span> fra <span data-report="verification.tappa_4.parti.domande.righe_tabella"></span> domande generate dalla pagina sui dati veri, in modo equilibrato fra tipi e livelli: se la risposta giusta è quella della fonte che la domanda mostra e se le scelte sbagliate sono davvero sbagliate. I verdetti sono quelli di sopra, con «imprecisa» al posto di «in parte»: la risposta non è sbagliata, ma la domanda ha un difetto.</p>
+      <div class="table-wrap">
+        <table id="verdicts-stage-4" class="numbers">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p>Le date di fondazione sono confermate tutte: ogni anno sta nella voce citata. Per <span data-report="verification.tappa_4.parti.fondazioni.elementi_corretti"></span>, però, <a href="https://it.wikipedia.org/wiki/Salerno">la voce di Wikipedia in italiano</a> si contraddice: dà la colonia romana nel 199 a.C. e una frase prima la lega a una legge del 197 a.C. Livio pone la deduzione della colonia nel <span data-report="cities.elenco.8.t" data-format="anno"></span>, e la riga è stata corretta: ora l'anno è quello di Livio, che ne è la fonte, e la scheda dice che le fonti sono discordanti, con il <span data-report="cities.elenco.8.altra.t" data-format="anno"></span> della voce accanto.</p>
+      <p>Le domande sono riportate come le ha controllate il verificatore. Nella versione verificata la domanda «dove» chiedeva di indicare il luogo con un clic sulla plancia; ora chiede la regione di oggi, fra quattro, e del controllo vale la parte sul luogo della battaglia.</p>
+      <p>Delle domande nessuna è smentita; <span data-report="verification.tappa_4.parti.domande.per_verdetto.imprecisa"></span> sono imprecise. Corrette con una regola che vale per tutto il quiz: <span data-report="verification.tappa_4.parti.domande.corrette"></span>; rimaste com'erano: <span data-report="verification.tappa_4.parti.domande.tenute"></span>.</p>
+      <ul>
+        <li>«<span data-report="verification.tappa_4.parti.domande.elementi_corretti.0"></span>»: OpenHistoricalMap dà alla tessera, nello stesso istante, due stati diversi di livello 2, e la risposta non è univoca. Ora la domanda «chi governava» non si pone dove succede.</li>
+        <li>«<span data-report="verification.tappa_4.parti.domande.elementi_corretti.1"></span>»: Wikidata la classifica come battaglia navale, ma il suo punto cade su una tessera di terra. Ora le battaglie che Wikidata classifica come navali stanno in mare e non entrano nelle domande «dove».</li>
+        <li>«<span data-report="verification.tappa_4.parti.domande.elementi_tenuti.0"></span>»: il luogo è giusto, ma la domanda porta il nome inglese, perché la battaglia non ha né un nome italiano in Wikidata né una voce in italiano. È rimasta com'era: le battaglie senza nome italiano tengono quello inglese di Wikidata, per scelta dell'autore.</li>
+      </ul>
+    </div>
+
+    <h3>Le opere di ingegneria e le opere perdute</h3>
+    <div id="verifica-versione-2">
+      <p>Il giorno <span data-report="verification.versione_2.parti.opere.data" data-format="data"></span> lo stesso verificatore, con un mandato senza conclusioni, ha controllato due cose. Delle opere di ingegneria, <span data-report="verification.versione_2.parti.opere.campione"></span> righe estratte a sorte con il seme <span data-report="verification.versione_2.parti.opere.seme" data-format="cifre"></span> fra le righe dalla <span data-report="verification.versione_2.parti.opere.dalla_riga" data-format="cifre"></span> alla <span data-report="verification.versione_2.parti.opere.righe_tabella" data-format="cifre"></span> della tabella: se la pagina citata nella riga dà quell'anno con quell'evento; se le coordinate sono quelle dell'elemento di Wikidata della voce o, per un punto rappresentativo, un punto dell'opera secondo la pagina che lo situa; se il comune di oggi è giusto; se l'opera è di ingegneria o un edificio come le altre meraviglie. Delle opere perdute, tutte le <span data-report="verification.versione_2.parti.perdite.campione"></span> opere che hanno un periodo in cui non c'erano: se la pagina citata dà l'anno e l'evento della perdita dell'opera intera e, se l'opera è stata ricostruita, l'anno della ricostruzione. I verdetti sono quelli della verifica delle date di fondazione: confermata, imprecisa, smentita, non verificabile.</p>
+      <div class="table-wrap">
+        <table id="verdicts-version-2" class="numbers">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p>Nessuna riga è smentita: il <span data-report="verification.versione_2.parti.opere.quota_smentite" data-format="quota"></span> delle righe controllate fra le opere di ingegneria e il <span data-report="verification.versione_2.parti.perdite.quota_smentite" data-format="quota"></span> fra le opere perdute, sotto la soglia del <span data-report="verification.versione_2.soglia_smentite" data-format="quota"></span> oltre la quale si ricontrollano tutte le righe della parte. Le perdite sono confermate tutte: <span data-report="verification.versione_2.parti.perdite.per_verdetto.confermata"></span> su <span data-report="verification.versione_2.parti.perdite.campione"></span>. Fra le opere di ingegneria le righe imprecise sono <span data-report="verification.versione_2.parti.opere.per_verdetto.imprecisa"></span>, tutte sul punto e in un caso anche sull'evento. Corrette dopo aver letto la fonte: <span data-report="verification.versione_2.parti.opere.corrette"></span> (righe <span data-report="verification.versione_2.parti.opere.righe_corrette" data-format="cifre"></span>); rimaste com'erano: <span data-report="verification.versione_2.parti.opere.tenute"></span> (righe <span data-report="verification.versione_2.parti.opere.righe_tenute" data-format="cifre"></span>).</p>
+      <ul>
+        <li>«<span data-report="verification.versione_2.parti.opere.elementi_corretti.0"></span>»: Wikidata dà due coordinate all'opera e la riga aveva la prima, lontana dal ponte. Ora vale quella che Wikidata indica come preferita, che cade sul ponte, e la regola vale per tutte le opere con le coordinate di Wikidata.</li>
+        <li>«<span data-report="verification.versione_2.parti.opere.elementi_corretti.1"></span>»: l'anno è quello in cui il canale diventò navigabile, alla fine dei lavori di ampliamento, e il punto era quello della frazione vicina, non del canale. Ora l'evento è l'apertura al traffico e il punto è quello che la voce dà sul canale, in una nota dell'incipit.</li>
+        <li>«<span data-report="verification.versione_2.parti.opere.elementi_tenuti.0"></span>»: il punto è la stazione di Iselle, la località presso cui la voce colloca il portale sud, nello stesso comune e nella stessa tessera; né la voce né Wikidata danno un punto del portale. È rimasta com'era, per scelta dell'autore.</li>
+        <li>«<span data-report="verification.versione_2.parti.opere.elementi_tenuti.1"></span>»: il punto è il comune in cui la voce colloca l'inizio dell'opera, con la posa della prima pietra, nella stessa tessera della carreggiata; nessuna pagina citabile dà un punto della carreggiata. È rimasta com'era, per scelta dell'autore.</li>
+      </ul>
+      <p>Un'opera di ingegneria estratta a sorte che ha anche una perdita sta in tutte e due le parti, controllata ogni volta per la sua domanda: nella colonna «In tutto» conta due volte.</p>
+    </div>
+
+    <h3>I personaggi e i comandanti</h3>
+    <div id="verifica-versione-3">
+      <p>Il giorno <span data-report="verification.versione_3.parti.personaggi.data" data-format="data"></span> lo stesso verificatore, con un mandato senza conclusioni, ha controllato due campioni. Dei personaggi, <span data-report="verification.versione_3.parti.personaggi.campione"></span> persone estratte a sorte con il seme <span data-report="verification.versione_3.parti.personaggi.seme" data-format="cifre"></span> fra le <span data-report="verification.versione_3.parti.personaggi.righe_tabella"></span> che la pagina aveva allora: se le date e i luoghi di nascita e di morte sono quelli di Wikidata, o del {{Bio}} per i luoghi che vengono da lì, e se la voce italiana dice lo stesso; se la categoria è quella che dà la tabella; se le edizioni di Wikipedia sono quelle contate. Dei comandanti, <span data-report="verification.versione_3.parti.comandanti.campione"></span> coppie formate da una battaglia e da un suo comandante che è fra i personaggi, estratte a sorte con il seme <span data-report="verification.versione_3.parti.comandanti.seme" data-format="cifre"></span> fra le <span data-report="verification.versione_3.parti.comandanti.righe_tabella"></span> di allora: se il riquadro della voce collega proprio quella persona. I verdetti sono quelli della verifica delle date di fondazione: confermata, imprecisa, smentita, non verificabile. Ha letto anche alcune righe della tabella delle categorie, tutte confermate, che non entrano in questi conteggi.</p>
+      <div class="table-wrap">
+        <table id="verdicts-version-3" class="numbers">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p>Le coppie sono confermate tutte: <span data-report="verification.versione_3.parti.comandanti.per_verdetto.confermata"></span> su <span data-report="verification.versione_3.parti.comandanti.campione"></span>. Smentite: il <span data-report="verification.versione_3.parti.personaggi.quota_smentite" data-format="quota"></span> delle persone controllate e il <span data-report="verification.versione_3.parti.comandanti.quota_smentite" data-format="quota"></span> delle coppie, sotto la soglia del <span data-report="verification.versione_3.soglia_smentite" data-format="quota"></span> oltre la quale si ricontrollano tutte le righe della parte. Fra le persone, corrette dopo la verifica: <span data-report="verification.versione_3.parti.personaggi.corrette"></span> (righe <span data-report="verification.versione_3.parti.personaggi.righe_corrette" data-format="cifre"></span>); rimaste diverse dalla voce: <span data-report="verification.versione_3.parti.personaggi.tenute"></span> (righe <span data-report="verification.versione_3.parti.personaggi.righe_tenute" data-format="cifre"></span>). Le persone stanno in ordine di anno di metà vita, e una data corretta ne cambia il posto: i numeri di riga sono quelli del giorno dell'estrazione, conservati dall'autore. Sono ancora nella pagina <span data-report="verification.versione_3.parti.personaggi.ancora_presenti"></span> delle persone e <span data-report="verification.versione_3.parti.comandanti.ancora_presenti"></span> delle coppie controllate.</p>
+      <p>La verifica ha cambiato due regole, che valgono per tutti i personaggi e non solo per il campione; coi loro numeri sono in <a href="#personaggi">«I personaggi»</a>.</p>
+      <ul>
+        <li>«<span data-report="verification.versione_3.parti.personaggi.nomi_corretti.3"></span>»: la data di morte era smentita. Wikidata ne dà due alla pari e valeva sempre la più antica, che qui è sbagliata; lo stesso succedeva ad altre persone fuori dal campione. Ora fra le date alla pari vale quella che coincide col {{Bio}} della voce italiana.</li>
+        <li>«<span data-report="verification.versione_3.parti.personaggi.nomi_corretti.0"></span>», «<span data-report="verification.versione_3.parti.personaggi.nomi_corretti.1"></span>» e «<span data-report="verification.versione_3.parti.personaggi.nomi_corretti.2"></span>»: Wikidata segna come approssimata la data di nascita, di morte o entrambe, e la scheda le dava come certe. Ora la scheda scrive «circa».</li>
+      </ul>
+      <p>Gli altri casi imprecisi restano diversi dalla voce, per scelta dell'autore: nessuna data e nessun luogo si corregge a mano per una singola persona.</p>
+      <ul>
+        <li>«<span data-report="verification.versione_3.parti.personaggi.nomi_tenuti.0"></span>»: l'anno di nascita di Wikidata cade fuori dall'intervallo che dà la voce italiana. La scheda ora lo scrive col «circa», ma la differenza resta.</li>
+        <li>«<span data-report="verification.versione_3.parti.personaggi.nomi_tenuti.1"></span>»: Wikidata dà un luogo di morte che la voce italiana di oggi non dà; la voce ne parla solo per la sepoltura.</li>
+        <li>«<span data-report="verification.versione_3.parti.personaggi.nomi_tenuti.2"></span>»: per la nascita la voce italiana dà l'anno come approssimato e nessun luogo; Wikidata dà lo stesso anno senza dirlo approssimato, e un luogo.</li>
+        <li>«<span data-report="verification.versione_3.parti.personaggi.nomi_tenuti.3"></span>»: l'anno di nascita di Wikidata non è quello, approssimato, della voce italiana.</li>
+        <li>«<span data-report="verification.versione_3.parti.personaggi.nomi_tenuti.4"></span>»: Wikidata dà due date di morte alla pari e nessuna coincide con quella del {{Bio}}: resta la più antica, che la voce italiana dice solo probabile.</li>
+      </ul>
+      <p>Dopo la verifica, un controllo successivo su tutta la plancia ha trovato un errore che il campione non mostrava: i secoli avanti Cristo erano sfasati di uno, e Gelone, nato nel VI secolo a.C., risultava nato nel VII. L'errore era nella lettura delle date di Wikidata e toccava quattordici persone, nessuna delle quali fra quelle estratte a sorte. Ora la lettura è corretta per tutte, e a ogni preparazione dei dati un controllo confronta le date note al decennio o al secolo con gli anni che l'incipit della voce scrive fra parentesi.</p>
+    </div>
+  </section>
+
+  <footer class="howto-foot">
+    <p>© 2026 Pierpaolo Vergati, tutti i diritti riservati su codice, grafica, testi originali e tabelle dell'autore. Il link e le immagini della pagina si possono condividere citando l'autore e l'indirizzo italia-nel-tempo.github.io. I dati e i testi di terzi restano con la licenza della loro fonte. three.js: MIT. Caratteri Bodoni Moda e Titillium Web: SIL Open Font License 1.1.</p>
+    <p><a href="index.html">Torna alla plancia</a></p>
+  </footer>
+</main>
+<script type="module">
+import { start } from "./js/howto.js";
+window.app = { ready: start() };
+</script>
+</body>
+</html>

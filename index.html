@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Italia nel tempo — mappa storica interattiva dal 900 a.C. a oggi</title>
+<meta name="description" content="Chi governava il tuo comune nel 1300? Una mappa interattiva dell'Italia dal 900 a.C. a oggi, con 388 battaglie nel punto e nel giorno in cui avvennero. Ogni dato ha la sua fonte aperta.">
+<meta name="author" content="Pierpaolo Vergati">
+<link rel="canonical" href="https://italia-nel-tempo.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://italia-nel-tempo.github.io/">
+<meta property="og:site_name" content="Italia nel tempo, di Pierpaolo Vergati">
+<meta property="og:locale" content="it_IT">
+<meta property="og:title" content="Italia nel tempo — mappa storica interattiva dal 900 a.C. a oggi">
+<meta property="og:description" content="Mappa storica interattiva dell'Italia dal 900 a.C. a oggi: territori, battaglie e la storia di ogni comune, da fonti aperte citate.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Italia nel tempo — mappa storica interattiva dal 900 a.C. a oggi">
+<meta name="twitter:description" content="Mappa storica interattiva dell'Italia dal 900 a.C. a oggi: territori, battaglie e la storia di ogni comune, da fonti aperte citate.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="vendor/fonts/titillium-web/latin-400.css">
+<link rel="stylesheet" href="vendor/fonts/titillium-web/latin-600.css">
+<link rel="stylesheet" href="vendor/fonts/bodoni-moda/latin-500.css">
+<link rel="stylesheet" href="vendor/fonts/bodoni-moda/latin-500-italic.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="board" aria-label="Plancia dell'Italia a esagoni"></canvas>
+<div id="hud">
+  <header id="clock">
+    <p id="signature"><strong>Italia nel tempo</strong> di <a href="https://www.linkedin.com/in/pierpaolovergati/" target="_blank" rel="author noopener">Pierpaolo Vergati</a></p>
+    <p id="year"></p>
+    <p id="era"></p>
+    <div id="panels">
+      <button id="legend-toggle" class="panel-toggle" type="button" aria-controls="legend" aria-expanded="false">Legenda</button>
+      <button id="news-toggle" class="panel-toggle" type="button" aria-controls="news" aria-expanded="false">Battaglie</button>
+      <button id="campaigns-toggle" class="panel-toggle" type="button" aria-controls="campaigns" aria-expanded="false"
+        title="Una guerra seguita battaglia per battaglia">Campagne</button>
+      <button id="marvels-toggle" class="panel-toggle" type="button" aria-controls="marvels" aria-expanded="false"
+        title="Meraviglie e opere di ingegneria, per era">Meraviglie</button>
+      <button id="people-toggle" class="panel-toggle" type="button" aria-controls="people" aria-expanded="false"
+        title="Personaggi nati nell'Italia di oggi e comandanti delle battaglie, per era">Personaggi</button>
+      <button id="quiz-toggle" class="panel-toggle" type="button" aria-controls="quiz" aria-pressed="false"
+        title="Dodici domande sui dati della plancia">Quiz</button>
+      <a id="howto-link" class="panel-toggle" href="come-e-fatto.html" title="Fonti, criteri, numeri e licenze">Come è fatto</a>
+    </div>
+    <section id="legend" aria-labelledby="legend-title" data-lens="potenze">
+      <fieldset id="lens">
+        <legend>Lente della plancia</legend>
+        <label><input type="radio" name="lens" value="potenze" checked><span>Potenze</span></label>
+        <label><input type="radio" name="lens" value="contese"><span>Terre contese</span></label>
+        <label><input type="radio" name="lens" value="rilievo"><span>Rilievo</span></label>
+      </fieldset>
+      <h2 id="legend-title">Quota dell'Italia di oggi</h2>
+      <p class="legend-loading">carico i territori…</p>
+      <p class="legend-missing" hidden>Territori non disponibili per questo periodo</p>
+      <ol class="legend-rows"></ol>
+      <p class="legend-nodata" hidden></p>
+      <ol class="ramp"></ol>
+      <p class="ramp-none">Senza tinta: nessuna battaglia</p>
+      <div class="relief"></div>
+    </section>
+  </header>
+  <p id="era-banner" role="status" hidden></p>
+  <p id="notice" role="alert" hidden></p>
+  <p id="invite" hidden></p>
+  <div id="find">
+    <label for="search">La tua città nella storia</label>
+    <input id="search" type="search" placeholder="Cerca comune, opera o personaggio" autocomplete="off" spellcheck="false"
+      role="combobox" aria-autocomplete="list" aria-controls="search-list" aria-expanded="false">
+    <ol id="search-list" role="listbox" aria-label="Comuni, meraviglie e personaggi trovati" hidden></ol>
+  </div>
+  <div id="tip" aria-hidden="true" hidden></div>
+  <aside id="column" aria-label="Battaglie">
+    <section id="campaign-bar" aria-label="Campagna in corso" hidden>
+      <p class="kicker">Campagna</p>
+      <h2 class="name"></h2>
+      <p class="span"></p>
+      <details class="about" hidden>
+        <summary>La guerra</summary>
+        <p class="text"></p>
+        <p class="link"><a target="_blank" rel="noopener noreferrer"></a></p>
+        <p class="sources"></p>
+      </details>
+      <div class="actions">
+        <button id="follow" type="button" hidden>Segui la campagna</button>
+        <button id="exit-campaign" type="button">Esci dalla campagna</button>
+      </div>
+    </section>
+    <section id="campaigns" class="list-panel" aria-labelledby="campaigns-title">
+      <h2 id="campaigns-title">Campagne</h2>
+      <p class="hint">Una guerra seguita battaglia per battaglia, in ordine di data</p>
+      <input id="campaign-filter" class="list-filter" type="search" placeholder="Cerca una guerra per nome" autocomplete="off" spellcheck="false"
+        aria-label="Cerca una guerra per nome" aria-controls="campaign-list">
+      <ol id="campaign-list" class="list-entries" aria-label="Campagne"></ol>
+    </section>
+    <section id="marvels" class="list-panel" aria-labelledby="marvels-title">
+      <h2 id="marvels-title">Meraviglie</h2>
+      <p class="hint">Un clic porta la plancia al luogo e all'anno dell'opera</p>
+      <input id="marvel-filter" class="list-filter" type="search" placeholder="Cerca un'opera per nome" autocomplete="off" spellcheck="false"
+        aria-label="Cerca un'opera per nome" aria-controls="marvel-list">
+      <fieldset id="marvel-kinds">
+        <legend>Tipi di opera mostrati nell'elenco</legend>
+      </fieldset>
+      <div id="marvel-list" role="region" aria-label="Meraviglie per era"></div>
+    </section>
+    <section id="people" class="list-panel" aria-labelledby="people-title">
+      <h2 id="people-title">Personaggi</h2>
+      <p class="hint">Un clic porta la plancia al luogo e all'anno del personaggio</p>
+      <input id="people-filter" class="list-filter" type="search" placeholder="Cerca un personaggio per nome" autocomplete="off"
+        spellcheck="false" aria-label="Cerca un personaggio per nome" aria-controls="people-list">
+      <fieldset id="people-categories">
+        <legend>Categorie mostrate nell'elenco</legend>
+      </fieldset>
+      <div id="people-list" role="region" aria-label="Personaggi per era"></div>
+    </section>
+    <section id="quiz" aria-label="Quiz" hidden>
+      <div class="head">
+        <p class="kicker">Quiz</p>
+        <button class="exit" type="button">Esci</button>
+      </div>
+      <p class="status" role="status"></p>
+      <div class="ask" aria-live="polite">
+        <p class="prompt"></p>
+        <div class="choices" role="group" aria-label="Risposte"></div>
+        <div class="feedback">
+          <p><span class="outcome"></span> <span class="answer"></span></p>
+          <p class="source">Fonte: <a target="_blank" rel="noopener noreferrer"></a></p>
+          <button class="next" type="button">Domanda successiva</button>
+        </div>
+      </div>
+      <article class="result" aria-label="Risultato del quiz">
+        <button class="close" type="button" aria-label="Esci dal quiz" title="Esci dal quiz">×</button>
+        <div class="kicker">Fine del quiz</div>
+        <p class="signature"><strong>Italia nel tempo</strong> di Pierpaolo Vergati <span class="where">italia-nel-tempo.github.io</span></p>
+        <div class="emblem"></div>
+        <div class="score"><span class="got"></span><span class="of"> su </span><span class="total"></span></div>
+        <div class="rule"></div>
+        <div class="verdict">
+          <h2></h2>
+          <p class="msg"></p>
+        </div>
+        <div class="actions">
+          <button type="button" class="replay">Rigioca</button>
+          <button type="button" class="copy">Copia il link di questo quiz</button>
+          <label class="manual" hidden>Copia il link a mano: <input type="text" readonly></label>
+        </div>
+      </article>
+    </section>
+    <section id="card" aria-live="polite" hidden>
+      <button class="close" type="button" aria-label="Chiudi la scheda" title="Chiudi la scheda">×</button>
+      <div class="body"></div>
+    </section>
+    <ol id="news" aria-label="Ultime battaglie"></ol>
+  </aside>
+  <div id="time">
+    <div id="controls" role="group" aria-label="Comandi del tempo">
+      <button id="prev-battle" type="button" aria-label="Battaglia precedente" title="Battaglia precedente (freccia a sinistra)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.4v14H6zM19 5v14L9.2 12z"/></svg>
+      </button>
+      <button id="play" type="button" aria-label="Avvia il tempo" title="Avvia e ferma (barra spaziatrice)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-play" d="M7 4.5v15L19.5 12z"/><path class="icon-pause" d="M6.5 5h3.6v14H6.5zM13.9 5h3.6v14h-3.6z"/></svg>
+      </button>
+      <button id="next-battle" type="button" aria-label="Battaglia successiva" title="Battaglia successiva (freccia a destra)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.6 5H18v14h-2.4zM5 5v14l9.8-7z"/></svg>
+      </button>
+      <button id="speed" type="button" aria-label="Velocità" title="Velocità (frecce su e giù)"></button>
+    </div>
+    <div id="track">
+      <section id="chart" aria-label="Grafico delle potenze">
+        <button id="chart-toggle" type="button" aria-controls="chart-plot" aria-expanded="true"
+          title="Mostra o nascondi il grafico delle potenze">Quota dell'Italia di oggi nel tempo</button>
+        <p class="chart-missing" role="status" hidden>I dati del grafico non sono arrivati: premi il tasto per riprovare</p>
+        <div id="chart-plot" class="chart-plot">
+          <canvas role="img" aria-label="Quota dell'Italia di oggi di ogni potenza nel tempo, ad aree impilate: un clic porta a quell'anno"></canvas>
+          <span class="chart-now" aria-hidden="true"></span>
+          <p class="chart-tip" hidden></p>
+        </div>
+      </section>
+      <div id="timeline" role="slider" tabindex="0" aria-label="Linea del tempo">
+        <div class="tl-scale"></div>
+        <div class="tl-eras"></div>
+        <div class="tl-battles"></div>
+        <div class="tl-cursor"></div>
+      </div>
+    </div>
+    <div id="settings">
+      <label id="quality-box"><span>Qualità</span>
+        <select id="quality">
+          <option value="auto">automatica</option>
+          <option value="2">alta</option>
+          <option value="1">media</option>
+          <option value="0">bassa</option>
+        </select>
+      </label>
+      <label id="sound-box"><span>Suono</span>
+        <button id="sound" type="button" aria-pressed="true" title="Suono delle battaglie scelte">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="speaker" d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
+          <span class="state">acceso</span>
+        </button>
+      </label>
+    </div>
+    <footer id="credits">
+      <p>Dati: OpenHistoricalMap · Wikidata · Wikipedia in italiano, CC BY-SA 4.0 · Natural Earth · ISTAT via openpolis, CC BY 4.0 · Elenco dei comuni ISTAT, CC BY 4.0 · Terrarium (Mapzen e altri) · NASA GIBS · <a href="come-e-fatto.html">Come è fatto: fonti e licenze</a></p>
+    </footer>
+  </div>
+</div>
+<div id="no-webgl" class="fallback" hidden>
+  <p>Questa pagina disegna una plancia in 3D con WebGL 2, che questo browser non offre o ha disattivato. Si vede con una versione recente di Chrome, Edge, Firefox o Safari, con l'accelerazione grafica attiva.</p>
+</div>
+<div id="elsewhere" class="fallback" hidden>
+  <p>Questa non è la pagina originale. «Italia nel tempo», di Pierpaolo Vergati, si apre qui: <a href="https://italia-nel-tempo.github.io/">italia-nel-tempo.github.io</a></p>
+</div>
+<div id="start-error" class="fallback" hidden>
+  <p>La plancia non si è aperta: un file non è arrivato o il browser ha avuto un problema. Ricarica la pagina per riprovare.</p>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

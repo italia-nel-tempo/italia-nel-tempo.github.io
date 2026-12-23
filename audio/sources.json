@@ -1,0 +1,172 @@
+{
+ "suoni": [
+  {
+   "nome": "antica",
+   "foggia": 0,
+   "file": "antica.mp3",
+   "durata": 4.05,
+   "fonti": [
+    {
+     "titolo": "Carnyx.ogg",
+     "pagina": "https://commons.wikimedia.org/wiki/File:Carnyx.ogg",
+     "autore": "Kabuto 7",
+     "licenza": "CC BY-SA 3.0",
+     "licenza_url": "https://creativecommons.org/licenses/by-sa/3.0",
+     "scarico": "2026-12-18"
+    },
+    {
+     "titolo": "Feet shuffling in gravel (Gravity Sound).mp3",
+     "pagina": "https://commons.wikimedia.org/wiki/File:Feet_shuffling_in_gravel_(Gravity_Sound).mp3",
+     "autore": "Gravity Sound",
+     "licenza": "CC BY 4.0",
+     "licenza_url": "https://creativecommons.org/licenses/by/4.0",
+     "scarico": "2026-12-18"
+    },
+    {
+     "titolo": "Sword Clash (Gravity Sound).mp3",
+     "pagina": "https://commons.wikimedia.org/wiki/File:Sword_Clash_(Gravity_Sound).mp3",
+     "autore": "Gravity Sound",
+     "licenza": "CC BY 4.0",
+     "licenza_url": "https://creativecommons.org/licenses/by/4.0",
+     "scarico": "2026-12-16"
+    },
+    {
+     "titolo": "Sword 2 (Gravity Sound).mp3",
+     "pagina": "https://commons.wikimedia.org/wiki/File:Sword_2_(Gravity_Sound).mp3",
+     "autore": "Gravity Sound",
+     "licenza": "CC BY 4.0",
+     "licenza_url": "https://creativecommons.org/licenses/by/4.0",
+     "scarico": "2026-12-16"
+    }
+   ]
+  },
+  {
+   "nome": "medievale",
+   "foggia": 1,
+   "file": "medievale.mp3",
+   "durata": 4.05,
+   "fonti": [
+    {
+     "titolo": "Wiehern.ogg",
+     "pagina": "https://commons.wikimedia.org/wiki/File:Wiehern.ogg",
+     "autore": "Hü",
+     "licenza": "pubblico dominio",
+     "licenza_url": null,
+     "scarico": "2026-12-16"
+    },
+    {
+     "titolo": "Sword Clash (Gravity Sound).mp3",
+     "pagina": "https://commons.wikimedia.org/wiki/File:Sword_Clash_(Gravity_Sound).mp3",
+     "autore": "Gravity Sound",
+     "licenza": "CC BY 4.0",
+     "licenza_url": "https://creativecommons.org/licenses/by/4.0",
+     "scarico": "2026-12-16"
+    },
+    {
+     "titolo": "Sword 1 (Gravity Sound).mp3",
+     "pagina": "https://commons.wikimedia.org/wiki/File:Sword_1_(Gravity_Sound).mp3",
+     "autore": "Gravity Sound",
+     "licenza": "CC BY 4.0",
+     "licenza_url": "https://creativecommons.org/licenses/by/4.0",
+     "scarico": "2026-12-16"
+    },
+    {
+     "titolo": "Sword 5 (Gravity Sound).mp3",
+     "pagina": "https://commons.wikimedia.org/wiki/File:Sword_5_(Gravity_Sound).mp3",
+     "autore": "Gravity Sound",
+     "licenza": "CC BY 4.0",
+     "licenza_url": "https://creativecommons.org/licenses/by/4.0",
+     "scarico": "2026-12-16"
+    },
+    {
+     "titolo": "Sword 2 (Gravity Sound).mp3",
+     "pagina": "https://commons.wikimedia.org/wiki/File:Sword_2_(Gravity_Sound).mp3",
+     "autore": "Gravity Sound",
+     "licenza": "CC BY 4.0",
+     "licenza_url": "https://creativecommons.org/licenses/by/4.0",
+     "scarico": "2026-12-16"
+    }
+   ]
+  },
+  {
+   "nome": "moderna",
+   "foggia": 2,
+   "file": "moderna.mp3",
+   "durata": 4.23,
+   "fonti": [
+    {
+     "titolo": "3 Volley Salute - US Army Funeral.ogg",
+     "pagina": "https://commons.wikimedia.org/wiki/File:3_Volley_Salute_-_US_Army_Funeral.ogg",
+     "autore": "United States Army",
+     "licenza": "pubblico dominio",
+     "licenza_url": null,
+     "scarico": "2026-12-16"
+    },
+    {
+     "titolo": "01 Salute Cannon Reveille.ogg",
+     "pagina": "https://commons.wikimedia.org/wiki/File:01_Salute_Cannon_Reveille.ogg",
+     "autore": "autore sconosciuto",
+     "licenza": "pubblico dominio",
+     "licenza_url": null,
+     "scarico": "2026-12-16"
+    }
+   ]
+  },
+  {
+   "nome": "ottocentesca",
+   "foggia": 3,
+   "file": "ottocentesca.mp3",
+   "durata": 4.55,
+   "fonti": [
+    {
+     "titolo": "Sexton artillery firing.oga",
+     "pagina": "https://commons.wikimedia.org/wiki/File:Sexton_artillery_firing.oga",
+     "autore": "LouiseBrown1981",
+     "licenza": "CC BY-SA 3.0",
+     "licenza_url": "https://creativecommons.org/licenses/by-sa/3.0",
+     "scarico": "2026-12-16"
+    },
+    {
+     "titolo": "3 Volley Salute - US Army Funeral.ogg",
+     "pagina": "https://commons.wikimedia.org/wiki/File:3_Volley_Salute_-_US_Army_Funeral.ogg",
+     "autore": "United States Army",
+     "licenza": "pubblico dominio",
+     "licenza_url": null,
+     "scarico": "2026-12-16"
+    },
+    {
+     "titolo": "01 Salute Cannon Reveille.ogg",
+     "pagina": "https://commons.wikimedia.org/wiki/File:01_Salute_Cannon_Reveille.ogg",
+     "autore": "autore sconosciuto",
+     "licenza": "pubblico dominio",
+     "licenza_url": null,
+     "scarico": "2026-12-16"
+    }
+   ]
+  },
+  {
+   "nome": "novecentesca",
+   "foggia": 4,
+   "file": "novecentesca.mp3",
+   "durata": 4.65,
+   "fonti": [
+    {
+     "titolo": "Civil-defense-siren-waver.ogg",
+     "pagina": "https://commons.wikimedia.org/wiki/File:Civil-defense-siren-waver.ogg",
+     "autore": "Techtonic",
+     "licenza": "pubblico dominio",
+     "licenza_url": null,
+     "scarico": "2026-12-16"
+    },
+    {
+     "titolo": "Explosion-LS100155.ogg",
+     "pagina": "https://commons.wikimedia.org/wiki/File:Explosion-LS100155.ogg",
+     "autore": "Fg2",
+     "licenza": "pubblico dominio",
+     "licenza_url": null,
+     "scarico": "2026-12-16"
+    }
+   ]
+  }
+ ]
+}
