@@ -102,10 +102,34 @@ export function createScene(canvas, { capture = false, bounds }) {
     camera.position.copy(controls.target).addScaledVector(dir, dist);
   }
 
-  function flyTo(x, z, dist, { now = false } = {}) {
-    const to = new THREE.Vector3(clamp(x, xmin, xmax), 0, clamp(z, zmin, zmax));
-    const d = clamp(dist, MIN_DIST, maxDist);
+  // Scarto dal punto guardato al punto alto y km che, con la camera a d km nel verso dir, si vede nel punto
+  // at = {x, y} della finestra (frazioni da 0 a 1); nullo se lì si vede il cielo.
+  const probe = new THREE.PerspectiveCamera(), ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  function offsetAt(at, y, d, dir) {
+    probe.copy(camera, false);
+    probe.position.copy(dir).multiplyScalar(d);
+    probe.lookAt(0, 0, 0);
+    probe.updateMatrixWorld(true);
+    ray.setFromCamera(new THREE.Vector2(at.x * 2 - 1, 1 - at.y * 2), probe);
+    ground.constant = -y;
+    return ray.ray.intersectPlane(ground, new THREE.Vector3());
+  }
+
+  // Vola sul punto (x, z), alto y km, a dist km. Con at il punto arriva lì nella finestra invece che al centro; se per
+  // farlo la camera dovesse guardare fuori dal riquadro, si avvicina quanto basta.
+  function flyTo(x, z, dist, { now = false, at = null, y = 0 } = {}) {
+    let d = clamp(dist, MIN_DIST, maxDist);
     const dir = camera.position.clone().sub(controls.target).normalize();
+    const to = new THREE.Vector3(x, 0, z);
+    if (at) {
+      for (;;) {
+        const off = offsetAt(at, y, d, dir);
+        to.set(x - (off?.x ?? 0), 0, z - (off?.z ?? 0));
+        if (off && to.x >= xmin && to.x <= xmax && to.z >= zmin && to.z <= zmax || d <= MIN_DIST) break;
+        d = Math.max(MIN_DIST, d * 0.85);
+      }
+    }
+    to.set(clamp(to.x, xmin, xmax), 0, clamp(to.z, zmin, zmax));
     if (now) {
       fly = null;
       place(to.x, to.z, d, dir);

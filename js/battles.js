@@ -61,3 +61,19 @@ export function stage(list, speedIndex, max = 3) {
   const n = speedIndex < 2 ? Math.min(max, list.length) : 0;
   return { scenes: list.slice(0, n), markersOnly: list.slice(n) };
 }
+
+// Navi per data: ognuna dal suo anno fino al successivo. Non seguono le fogge dei soldatini (style di battles.json):
+// nel Mediterraneo la galea resta in uso ben dentro l'età moderna, e a metà Seicento il galeone cede al vascello.
+export const SHIP_FROM = [["trireme", -Infinity], ["galea", 476], ["galeone", 1600], ["vascello", 1650], ["corazzata", 1850], ["novecento", 1914]];
+const shipAt = t => SHIP_FROM.findLast(([, from]) => t >= from)[0];
+// Mura e macchine d'assedio per epoca; dalla moderna in poi bastioni e cannoni.
+const WALLS_OF = ["antiche", "medievali", "moderne"], ENGINE_OF = ["ariete", "trabucco", "cannone"];
+const era = (list, style) => list[Math.min(list.length - 1, Math.max(0, style))];
+
+// Modelli della scena della battaglia b, secondo il tipo (kind) e l'epoca: {soldier} la foggia dei soldatini, per le
+// battaglie di terra e gli assedi; {ship} la nave, per le navali; {walls, engine} mura e macchina, per gli assedi.
+export function cast(b) {
+  if (b.kind === "naval") return { ship: shipAt(b.t) };
+  const soldier = Math.min(4, Math.max(0, b.style));
+  return b.kind === "siege" ? { soldier, walls: era(WALLS_OF, b.style), engine: era(ENGINE_OF, b.style) } : { soldier };
+}

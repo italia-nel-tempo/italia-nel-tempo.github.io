@@ -475,6 +475,11 @@ a.panel-toggle { display: inline-flex; align-items: center; color: inherit; text
 .phone #column { left: var(--edge); right: var(--edge); top: auto; bottom: calc(var(--time-h, 150px) + 12px); width: auto; max-height: 46vh;
   justify-content: flex-end; }
 .phone #card { padding: 14px 16px 12px; }
+/* Scheda di una battaglia: più bassa, e ricerca ed era si fanno da parte, perché sopra la scheda si vedano le figure */
+.phone #hud.battle-open #column { max-height: 30vh; }
+.phone #hud.battle-open:has(#campaign-bar:not([hidden])) #column { max-height: 40vh; }
+.phone #hud.battle-open :is(#find, #era) { display: none; }
+.phone #hud.battle-open:not(.notice-on) #clock { top: 10px; }
 .phone .list-panel { padding: 10px 12px; max-height: min(46vh, max(var(--list-h, 46vh), 150px)); }
 .phone #quiz { padding: 8px 12px 10px; margin-bottom: 4px; }
 .phone #quiz .prompt { font-size: 18px; margin: 6px 0 8px; }
@@ -535,6 +540,15 @@ a.panel-toggle { display: inline-flex; align-items: center; color: inherit; text
    tasto × resti scoperto */
 @media (max-height: 500px) {
   .phone #hud:has(#card:not([hidden])) #find { display: none; }
+}
+
+/* … e con la scheda di una battaglia: su un telefono dritto e basso si fanno da parte anche i tasti dei pannelli; di
+   traverso la scheda sta nella metà destra e le figure a sinistra */
+@media (max-height: 700px) {
+  .phone #hud.battle-open:not(:has(#campaign-bar:not([hidden]))) #panels { display: none; }
+}
+@media (max-height: 500px) {
+  .phone #hud.battle-open #column { left: 50%; max-height: min(46vh, calc(100% - var(--time-h, 150px) - 20px)); }
 }
 
 /* Telefono di traverso (≤ 500 px d'altezza): l'elenco ha filtro e tipi a sinistra e le voci a destra, alto quanto lo

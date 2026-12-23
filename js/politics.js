@@ -239,7 +239,8 @@ export function createPolitics(view, grid, board, states, cities, terrain, conte
 
   // Cartigli che si sovrappongono: resta quello che viene prima in cities.json (prima i capoluoghi
   // di regione), gli altri si nascondono finché la camera non li separa. Si nascondono anche i
-  // cartigli che cadrebbero sotto una casella dei comandi (hudBoxes, in pixel della finestra).
+  // cartigli che cadrebbero sotto una casella dei comandi o sulle figure della battaglia scelta (hudBoxes, in
+  // pixel della finestra).
   const sp = new THREE.Vector3(), boxes = [];
   function declutter() {
     boxes.length = 0;

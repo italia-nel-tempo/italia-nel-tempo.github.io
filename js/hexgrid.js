@@ -18,18 +18,31 @@ export function makeGrid(board) {
   }
   const cell = (k, j) => cells.get(KEY(k, j)) ?? -1;
 
-  // Tessera che contiene il punto: il centro di cella più vicino sta in una delle due righe
-  // che lo racchiudono (il raggio dell'esagono è S, il passo tra le righe 1,5·S).
-  function hexAt(px, pz) {
+  // Cella che contiene il punto, in near: riga, colonna e centro. Il centro di cella più vicino sta in una delle
+  // due righe che racchiudono il punto (il raggio dell'esagono è S, il passo tra le righe 1,5·S).
+  const near = { k: 0, j: 0, x: 0, z: 0 };
+  function cellAt(px, pz) {
     const k0 = Math.floor(pz / ROW);
-    let best = -1, bestD = Infinity;
-    for (const k of [k0, k0 + 1]) {
+    let bestD = Infinity;
+    for (let k = k0; k <= k0 + 1; k++) {
       const off = parity(k) * D / 2;
-      const j = Math.round((px - off) / D);
-      const d = Math.hypot(px - (j * D + off), pz - k * ROW);
-      if (d < bestD) { bestD = d; best = cell(k, j); }
+      const j = Math.round((px - off) / D), cx = j * D + off, cz = k * ROW;
+      const d = Math.hypot(px - cx, pz - cz);
+      if (d < bestD) { bestD = d; near.k = k; near.j = j; near.x = cx; near.z = cz; }
     }
-    return best;
+    return near;
+  }
+
+  // Tessera che contiene il punto, -1 se la cella non ne ha una.
+  function hexAt(px, pz) {
+    const c = cellAt(px, pz);
+    return cell(c.k, c.j);
+  }
+
+  // Centro {x, z} della cella che contiene il punto, anche dove non c'è una tessera (il mare).
+  function cellCenter(px, pz) {
+    const { x, z } = cellAt(px, pz);
+    return { x, z };
   }
 
   // Vicini in ordine E, NE, NO, O, SO, SE; -1 dove la cella non ha tessera.
@@ -83,5 +96,5 @@ export function makeGrid(board) {
   const llToXz = (lon, lat) => [(lon - clon) * kx, -(lat - clat) * kz];
   const xzToLl = (px, pz) => [clon + px / kx, clat - pz / kz];
 
-  return { n, hexAt, neighbors, center, within, nearest, llToXz, xzToLl };
+  return { n, hexAt, cellCenter, neighbors, center, within, nearest, llToXz, xzToLl };
 }

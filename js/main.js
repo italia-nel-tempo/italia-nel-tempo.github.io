@@ -47,6 +47,8 @@ const WINDOW_PAD = 0.05;  // entrando, la linea del tempo mostra gli anni della 
 const RETRY_MS = 3000;    // un tratto la cui richiesta è fallita si richiede con un salto solo dopo 3 secondi
 const URL_MS = 300;       // l'indirizzo si aggiorna 300 ms dopo l'ultimo cambiamento della vista
 const QUIZ_KM = 220;      // dopo una risposta la camera si avvicina al luogo almeno a questa distanza
+// punti occupati dalle figure intorno al punto della battaglia, in pixel: con la scheda aperta devono restare scoperti
+const FIGURES_PX = [[0, 0], [-76, 0], [76, 0], [0, -58], [0, 30]];
 const PERSON_KM = 220;    // una battaglia scelta nella scheda di un personaggio avvicina la camera almeno a tanto
 const SEEN_KEY = "italia-plancia.quiz-viste";   // sessionStorage: chiavi delle domande già poste nella visita
 const NOTICE = "Una parte dei territori non si è caricata: per riprovare cambia la data o avvia il tempo";
@@ -80,7 +82,8 @@ async function start(app) {
   mare.flipY = false;
   mare.colorSpace = THREE.NoColorSpace;
   const terrain = createTerrain(view.scene, board, grid, mare);
-  const politics = createPolitics(view, grid, board, states, cities, terrain, data.contested, () => hud.boxes());
+  const politics = createPolitics(view, grid, board, states, cities, terrain, data.contested,
+    () => [...hud.boxes(), fx.heldBox()].filter(Boolean));
   const battles = new BattleIndex(data.battles.filter(b => b.t >= range[0] && b.t <= range[1]));
   const all = new BattleIndex(data.battles);           // anche quelle fuori dall'arco, per clickBattle
   // Soldatini nei colori delle potenze dei due schieramenti, neutri dove la potenza manca.
@@ -145,6 +148,8 @@ async function start(app) {
       const b = c?.kind === "b" ? byQ.get(c.id) ?? null : null;
       fx.setCamera(view.camera, view.view().dist, innerHeight);
       fx.mark(b);
+      hud.setBattle(!!b && !quiz);
+      if (b && !quiz && !following() && !inSight(b)) lookAt(b, view.view().dist);
       if (b && byVisitor) sound.play(b.style);
       const person = c?.kind === "h" ? personByQ.get(c.id) ?? null : null;
       life = person && { from: person.born.t, to: person.died.t };
@@ -530,6 +535,7 @@ async function start(app) {
   // Senza battaglie in quella direzione non succede niente. Il tempo resta in play o in pausa com'era.
   // Dentro una campagna si passa per le sue battaglie, una alla volta anche quando sono dello stesso giorno, e
   // la camera che segue la campagna va sulla battaglia; col play, il tempo vi resta HOLD_MS come quando ci arriva.
+  // Fuori dalle campagne la camera si muove solo se le figure non si vedono, come per ogni scheda di battaglia.
   function jumpBattle(dir) {
     const b = campaign
       ? byQ.get(neighbor(campaign.steps, t, dir, card?.kind === "b" ? card.id : null)?.q)
@@ -541,6 +547,20 @@ async function start(app) {
     if (campaign) { syncCampaign(); campaign.hold = playing && campaign.following ? clockMs + HOLD_MS : 0; }
     if (following()) flyToBattle(b);
     return going;
+  }
+
+  // Vero se le figure della battaglia b stanno sullo schermo e nessun pannello le copre.
+  const heightOf = b => (b.hex >= 0 ? terrain.top(b.hex) : SEA_Y);
+  function inSight(b) {
+    const { x, y } = pick.project(b.x, heightOf(b), b.z);
+    return FIGURES_PX.every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy) === canvas);
+  }
+
+  // La camera sulla battaglia b, a dist km: al centro della finestra, o nel punto più vicino al centro che i pannelli
+  // lasciano libero (sul telefono, sopra la scheda).
+  function lookAt(b, dist) {
+    const at = hud.clearPoint(FIGURES_PX);
+    view.flyTo(b.x, b.z, dist, at ? { at: { x: at.x / innerWidth, y: at.y / innerHeight }, y: heightOf(b) } : {});
   }
 
   const inArc = new Map(battles.list.map(b => [b.q, b]));
@@ -585,8 +605,9 @@ async function start(app) {
     const b = byQ.get(q);
     if (!b || quiz) return Promise.resolve();
     const going = setYear(b.t);
-    view.flyTo(b.x, b.z, Math.min(PERSON_KM, view.view().dist));
+    const dist = Math.min(PERSON_KM, view.view().dist);
     ask.openBattle(b);
+    lookAt(b, dist);
     if (campaign) syncCampaign();
     return going;
   }
@@ -623,13 +644,13 @@ async function start(app) {
     campaign.next++;
     campaign.hold = clockMs + HOLD_MS;
     const b = byQ.get(st.q);
-    flyToBattle(b);
     autoCard = true;
     try { ask.openBattle(b, false); } finally { autoCard = false; }
+    flyToBattle(b);
     prefetchAhead();
   }
 
-  const flyToBattle = b => view.flyTo(b.x, b.z, Math.min(CAMPAIGN_KM, view.view().dist));
+  const flyToBattle = b => lookAt(b, Math.min(CAMPAIGN_KM, view.view().dist));
 
   function setFollowing(on) {
     if (!campaign) return;

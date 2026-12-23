@@ -1,21 +1,41 @@
-// Battaglie sulla plancia: la scena (due gruppi di soldatini che si scontrano, ognuno nel colore
-// della potenza del suo schieramento o in un colore neutro, lampo, anello),
+// Battaglie sulla plancia: la scena (due gruppi che si scontrano, ognuno nel colore della potenza del suo
+// schieramento o in un colore neutro, lampo, anello): soldatini a terra, navi in mare, soldatini davanti alle
+// mura negli assedi, coi modelli dell'epoca (battlemodels.js, scelti da battles.cast); la scena della battaglia la
+// cui scheda è aperta, che resta finché la scheda è aperta;
 // il solo lampo con l'anello alle velocità alte, i segnalini che restano, il segno sul punto
 // della battaglia la cui scheda è aperta, la linea che unisce le battaglie già combattute di una campagna.
 // Tutto istanziato: una chiamata di disegno per insieme, qualunque sia il numero di battaglie.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { cast } from "./battles.js";
+import { box, cyl, ENGINES, part, SHIPS, SOLDIERS, WALLS } from "./battlemodels.js";
 
 export const NEUTRAL = ["#ddd3b8", "#47505b"];   // due colori neutri fissi, uno per gruppo (cards.sideColors)
 const TEAM = NEUTRAL.map(c => new THREE.Color(c));
 const SCENE_MS = 3600;          // durata della scena completa
 const CLASH_MS = 1400;          // i gruppi si toccano: lampo e anello
 const FLASH_MS = 450, RING_MS = 1400;
-const OUT_MS = 600;             // i soldatini spariscono negli ultimi OUT_MS
+const OUT_MS = 600;             // le figure spariscono negli ultimi OUT_MS
 const PER_SIDE = 6;             // soldatini per gruppo, in due file da tre
+const SHIPS_PER_SIDE = 3;       // navi per gruppo
 const FROM_KM = 2.3, TO_KM = 0.42, ROW_KM = 0.5, FILE_KM = 0.5;
-const SOLDIER = 1.15;           // scala dei soldatini
+const SOLDIER = 1.15;           // scala dei modelli
 const MAX_SCENES = 6, MAX_FLASHES = 32;
+// Scena della scheda aperta: da vicino ha la misura delle altre, da lontano cresce perché un soldatino non scenda
+// sotto HELD_MIN_PX pixel e la battaglia scelta si veda anche dalla vista d'insieme. Oltre HELD_ABOVE volte la
+// misura si disegna sopra alture e modelli vicini, che altrimenti la coprirebbero.
+const HELD_MIN_PX = 32, HELD_ABOVE = 1.8;
+const HELD = 2;                 // scene in più: quella della scheda aperta e quella che svanisce
+// Assedio: mura sul lato lontano, macchina, gruppi scostati per lasciarle posto (km dal centro)
+const WALLS_KM = 1.75, SIEGE_GAP_KM = 0.45, SIEGE_SHIFT_KM = 0.55;
+const RAM_KM = 0.62, ENGINE_KM = 1.95;   // l'ariete sta alla porta, trabucco e cannone dietro i gruppi
+// Mare: galee e triremi si speronano, le navi coi cannoni si affiancano e sparano
+const RAMMING = new Set(["trireme", "galea"]);
+const RAM_FROM_KM = 3.2, RAM_TO_KM = 1.12, RAM_FILE_KM = 0.95;
+const LINE_FROM_KM = 2.1, LINE_TO_KM = 0.85, LINE_FILE_KM = 1.7;
+const LINE_SHIP = 0.72;         // le navi in linea sono più piccole, perché tre in fila stiano nella cella
+const OFFSHORE_KM = 2.6;       // spazio che le navi occupano attorno al centro della scena
+const SPARK_MS = 220, SPARKS = 8;        // un colpo di cannone; colpi insieme per scena, al massimo
 export const PIN_H = 2.7;       // altezza del segnalino
 const PICK = [0.5, 0.012];      // tolleranza del clic sul segnalino: minimo in km, frazione della distanza
 // Segno sul punto della battaglia scelta: alone luminoso steso sulla tessera, contorno dorato della
@@ -36,9 +56,9 @@ const PULSE_TO = 1.15;          // … e arriva a questo, lontano dal centro del
 const STILL_PULSE = 1;          // con prefers-reduced-motion l'onda resta ferma a questo multiplo
 const BEAM_H = 0.2, BEAM_R = 0.003;   // fascio: altezza e raggio in frazione della distanza
 const PIN_MARK = 1.9;           // scala del segnalino acceso
-// I soldatini si disegnano dopo alone, anelli e contorno del segno: sulla tessera segnata restano
+// Le figure si disegnano dopo alone, anelli e contorno del segno: sulla tessera segnata restano
 // coi colori dei loro gruppi, e il segno resta visibile attorno a loro.
-const SOLDIERS_ORDER = 14;
+const FIGURES_ORDER = 14;
 // Contorno, anelli e alone restano sotto la soglia del bagliore della post-produzione, che altrimenti
 // schiarirebbe anche le tessere vicine; il fascio, sottile e alto, la supera e si vede da lontano.
 const GOLD = new THREE.Color(1.6, 1.05, 0.2), SHADE = new THREE.Color("#1d1606");
@@ -47,75 +67,6 @@ const BEAM = new THREE.Color(2.3, 1.5, 0.3);
 
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = s => { let h = 2166136261; for (let k = 0; k < s.length; k++) h = Math.imul(h ^ s.charCodeAt(k), 16777619); return (h >>> 0) / 4294967296; };
-
-// Una parte del modello: geometria spostata (e ruotata attorno a z o a x), coi colori nei vertici.
-function part(geo, color, [x, y, z], { rz = 0, rx = 0 } = {}) {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  if (rx) g.rotateX(rx);
-  if (rz) g.rotateZ(rz);
-  g.translate(x, y, z);
-  const c = new THREE.Color(color), a = new Float32Array(g.attributes.position.count * 3);
-  for (let k = 0; k < a.length; k += 3) { a[k] = c.r; a[k + 1] = c.g; a[k + 2] = c.b; }
-  g.setAttribute("color", new THREE.BufferAttribute(a, 3));
-  return g;
-}
-
-const SKIN = "#d6a27a", STEEL = "#aeb3b8", WOOD = "#7a5532", DARK = "#2e2a27", WHITE = "#ece6d6", LEATHER = "#6a4a2c";
-const BRONZE = "#b0813e", CREST = "#8e2a1f";
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const cyl = (r1, r2, h, s = 7) => new THREE.CylinderGeometry(r1, r2, h, s);
-const head = () => part(new THREE.SphereGeometry(0.095, 8, 6), SKIN, [0, 0.86, 0]);
-const legs = color => [part(box(0.09, 0.34, 0.1), color, [-0.06, 0.17, 0]), part(box(0.09, 0.34, 0.1), color, [0.06, 0.17, 0])];
-const torso = () => part(cyl(0.12, 0.17, 0.44), "#ffffff", [0, 0.56, 0]);
-
-// Fogge dei soldatini, modelli originali fatti di forme semplici e rivolti verso +z.
-// cloth: le parti nel colore del gruppo; gear: le altre, coi loro colori.
-const FIGURES = {
-  // antica: elmo tondo di bronzo con la cresta, grande scudo rotondo con bordo e umbone di bronzo, lancia,
-  // gambe scoperte con gli schinieri
-  0: () => ({
-    cloth: [torso(), part(cyl(0.25, 0.25, 0.04, 14), "#ffffff", [-0.17, 0.56, 0.12], { rz: Math.PI / 2 })],
-    gear: [head(), part(box(0.07, 0.34, 0.08), SKIN, [-0.06, 0.17, 0]), part(box(0.07, 0.34, 0.08), SKIN, [0.06, 0.17, 0]),
-      part(box(0.085, 0.17, 0.095), BRONZE, [-0.06, 0.12, 0.005]), part(box(0.085, 0.17, 0.095), BRONZE, [0.06, 0.12, 0.005]),
-      part(new THREE.SphereGeometry(0.115, 9, 5, 0, Math.PI * 2, 0, Math.PI * 0.55), BRONZE, [0, 0.87, 0]),
-      part(box(0.035, 0.1, 0.24), CREST, [0, 1.0, -0.01]),
-      part(cyl(0.275, 0.275, 0.03, 14), BRONZE, [-0.155, 0.56, 0.12], { rz: Math.PI / 2 }),
-      part(new THREE.SphereGeometry(0.05, 6, 4), BRONZE, [-0.2, 0.56, 0.12]),
-      part(cyl(0.017, 0.017, 1.55, 5), WOOD, [0.2, 0.72, 0.05]), part(new THREE.ConeGeometry(0.035, 0.16, 5), BRONZE, [0.2, 1.57, 0.05])],
-  }),
-  // medievale: elmo conico, scudo a mandorla, lancia
-  1: () => ({
-    cloth: [torso(), part(box(0.04, 0.34, 0.24), "#ffffff", [-0.19, 0.55, 0.06])],
-    gear: [head(), ...legs("#4a3a2a"), part(new THREE.ConeGeometry(0.11, 0.2, 7), STEEL, [0, 0.98, 0]),
-      part(cyl(0.018, 0.018, 1.3, 5), WOOD, [0.2, 0.62, 0.05]), part(new THREE.ConeGeometry(0.04, 0.13, 5), STEEL, [0.2, 1.33, 0.05])],
-  }),
-  // moderna: cappello a tesa larga, corsaletto, picca lunga
-  2: () => ({
-    cloth: [torso()],
-    gear: [head(), ...legs("#3b3631"), part(cyl(0.13, 0.155, 0.2), STEEL, [0, 0.66, 0]),
-      part(cyl(0.19, 0.19, 0.025, 10), DARK, [0, 0.95, 0]), part(cyl(0.08, 0.1, 0.12, 8), DARK, [0, 1.02, 0]),
-      part(cyl(0.016, 0.016, 1.9, 5), WOOD, [0.2, 0.86, 0]), part(new THREE.ConeGeometry(0.035, 0.12, 5), STEEL, [0.2, 1.87, 0])],
-  }),
-  // ottocentesca: colbacco alto col pennacchio, bandoliere bianche incrociate, fucile con baionetta
-  3: () => ({
-    cloth: [torso()],
-    gear: [head(), ...legs(WHITE), part(cyl(0.075, 0.085, 0.2, 8), DARK, [0, 1.0, 0]),
-      part(new THREE.SphereGeometry(0.035, 6, 4), WHITE, [0, 1.13, 0.05]),
-      part(box(0.03, 0.5, 0.02), WHITE, [0, 0.57, 0.15], { rz: 0.6 }), part(box(0.03, 0.5, 0.02), WHITE, [0, 0.57, 0.15], { rz: -0.6 }),
-      part(box(0.03, 1.0, 0.03), WOOD, [0.19, 0.62, 0.02]), part(new THREE.ConeGeometry(0.015, 0.2, 4), STEEL, [0.19, 1.22, 0.02])],
-  }),
-  // novecentesca: elmetto tondo con la tesa, zaino, fucile puntato in avanti
-  4: () => ({
-    cloth: [torso()],
-    gear: [head(), ...legs("#4b4c3e"),
-      part(new THREE.SphereGeometry(0.125, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2), "#585d4b", [0, 0.9, 0]),
-      part(cyl(0.16, 0.16, 0.02, 10), "#585d4b", [0, 0.9, 0]), part(box(0.18, 0.22, 0.09), LEATHER, [0, 0.62, -0.16]),
-      part(box(0.03, 0.85, 0.03), WOOD, [0.14, 0.66, 0.2], { rx: 1.0 })],
-  }),
-};
-const STYLES = Object.keys(FIGURES).map(Number);
-// Foggia disegnata per uno style: quelle che mancano prendono la più vicina.
-const figureOf = style => Math.min(STYLES.at(-1), Math.max(STYLES[0], style));
 
 // Segnalino: asta sottile con la losanga dorata in cima, su una base esagonale.
 function pinGeometry() {
@@ -135,28 +86,45 @@ function instanced(geo, mat, count, shadow) {
   return m;
 }
 
-// scene = scena di three; grid = makeGrid(board) (centro delle tessere); top(i) = altezza del
+// scene = scena di three; grid = makeGrid(board) (centro delle tessere e delle celle); top(i) = altezza del
 // piano della tessera i; seaY = altezza del mare, dove stanno le battaglie navali; teams(b) =
 // colori "#rrggbb" dei due gruppi della battaglia b (colori delle potenze o colori neutri, NEUTRAL).
 export function createBattleFx(scene, grid, top, seaY, teams = () => NEUTRAL) {
-  const cap = MAX_SCENES * PER_SIDE * 2;
-  const figures = new Map();
-  for (const s of STYLES) {
-    const f = FIGURES[s]();
-    // materiali opachi ma nell'elenco dei trasparenti, per disegnarsi dopo il segno (SOLDIERS_ORDER)
-    const cloth = instanced(mergeGeometries(f.cloth),
-      new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true, transparent: true }), cap, true);
-    const gear = instanced(mergeGeometries(f.gear),
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, flatShading: true, transparent: true }), cap, true);
-    cloth.renderOrder = gear.renderOrder = SOLDIERS_ORDER;
-    for (let k = 0; k < cap; k++) cloth.setColorAt(k, TEAM[0]);
-    scene.add(cloth, gear);
-    figures.set(s, { cloth, gear });
+  // Modelli per nome ("0"–"4" i soldatini, poi navi, mura e macchine): {cloth (assente senza parti colorate), gear}.
+  const models = new Map();
+  // materiali opachi ma nell'elenco dei trasparenti, per disegnarsi dopo il segno (FIGURES_ORDER)
+  const matte = opts => new THREE.MeshStandardMaterial({ flatShading: true, transparent: true, side: THREE.DoubleSide, ...opts });
+  const clothMat = matte({ roughness: 0.85 }), gearMat = matte({ vertexColors: true, roughness: 0.7 });
+  for (const [set, each] of [[SOLDIERS, PER_SIDE * 2], [SHIPS, SHIPS_PER_SIDE * 2], [WALLS, 1], [ENGINES, 1]]) {
+    const cap = (MAX_SCENES + HELD) * each;
+    for (const [name, make] of Object.entries(set)) {
+      const { cloth, gear } = make(), m = { gear: instanced(mergeGeometries(gear), gearMat, cap, true) };
+      if (cloth) {
+        m.cloth = instanced(mergeGeometries(cloth), clothMat, cap, true);
+        for (let k = 0; k < cap; k++) m.cloth.setColorAt(k, TEAM[0]);
+      }
+      for (const mesh of Object.values(m)) { mesh.renderOrder = FIGURES_ORDER; scene.add(mesh); }
+      models.set(name, m);
+    }
   }
+  // Prima delle figure, quando quelle della scheda aperta sono ingrandite: toglie la profondità già scritta, così
+  // nessuna altura le copre; tra loro si coprono come sempre.
+  const above = new THREE.Mesh(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(9, 3)),
+    new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, colorWrite: false }));
+  above.renderOrder = FIGURES_ORDER - 0.5;
+  above.frustumCulled = false;
+  above.visible = false;
+  above.onBeforeRender = renderer => {
+    renderer.state.buffers.depth.setMask(true);
+    renderer.clearDepth();
+  };
+  scene.add(above);
   const glow = () => new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  const flashMesh = instanced(new THREE.SphereGeometry(1, 14, 10), glow(), MAX_SCENES + MAX_FLASHES, false);
-  const ringMesh = instanced(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), glow(), MAX_SCENES + MAX_FLASHES, false);
-  for (const m of [flashMesh, ringMesh]) { m.setColorAt(0, TEAM[0]); scene.add(m); }
+  const flashMesh = instanced(new THREE.SphereGeometry(1, 14, 10), glow(), MAX_SCENES + HELD + MAX_FLASHES, false);
+  const ringMesh = instanced(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), glow(), MAX_SCENES + HELD + MAX_FLASHES, false);
+  const sparkMesh = instanced(new THREE.SphereGeometry(1, 8, 6), glow(), (MAX_SCENES + HELD) * SPARKS, false);
+  for (const m of [flashMesh, ringMesh, sparkMesh]) { m.setColorAt(0, TEAM[0]); scene.add(m); }
+  sparkMesh.renderOrder = FIGURES_ORDER + 1;
   const pinGeo = pinGeometry();
   const pinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1, flatShading: true, emissive: "#3d2c06" });
   let pins = instanced(pinGeo, pinMat, 1, true);
@@ -175,8 +143,11 @@ export function createBattleFx(scene, grid, top, seaY, teams = () => NEUTRAL) {
     });
   }
 
-  const scenes = [];     // {b, x, y, z, a, style, soldiers, colors, slots, ms}
-  let drawn = [];        // soldatini disegnati per foggia, all'ultimo aggiornamento
+  // {b, x, y, z, a, cast, colors, slots, ms, k, out}: cast = modelli (battles.cast), slots = prima istanza di ogni
+  // gruppo, k = ingrandimento, out = millisecondi da quando svanisce (null finché resta)
+  const scenes = [];
+  let held = null;       // scena della battaglia la cui scheda è aperta
+  let leaving = null;    // quella della scheda appena chiusa, mentre svanisce
   const flashes = [];    // {x, y, z, ms}
   const markers = [];    // {q, t, x, y, z} in ordine di data
   let shown = 0;         // segnalini visibili: i primi shown di markers
@@ -190,11 +161,39 @@ export function createBattleFx(scene, grid, top, seaY, teams = () => NEUTRAL) {
     return { x: b.x, y: seaY, z: b.z };
   }
 
-  // Scena completa della battaglia b; per una battaglia navale solo lampo e anello.
+  // Centro della scena di una battaglia in mare: il suo punto, o vicino alla costa il centro della cella di mare
+  // che lo contiene, perché le navi non finiscano sulla terra.
+  function offshore(b) {
+    for (let k = 0; k < 6; k++) {
+      const u = k * Math.PI / 3;
+      if (grid.hexAt(b.x + OFFSHORE_KM * Math.cos(u), b.z + OFFSHORE_KM * Math.sin(u)) >= 0) return grid.cellCenter(b.x, b.z);
+    }
+    return null;
+  }
+
+  function sceneOf(b) {
+    const models = cast(b), turn = (hash(b.q) - 0.5) * 0.7;
+    // nella vista d'apertura, da sud, l'assedio ha le mura sul lato lontano e le navi si vedono di fianco; a terra
+    // il verso dello scontro è uno qualunque
+    const a = models.walls || RAMMING.has(models.ship) ? turn : models.ship ? Math.PI / 2 + turn : hash(b.q) * Math.PI * 2;
+    return { b, ...where(b), ...(b.hex < 0 ? offshore(b) : null), a, cast: models, colors: teamColors(b), slots: [-1, -1], ms: 0, k: 1, out: null };
+  }
+
+  // Scena completa della battaglia b; se la sua scheda è aperta le figure ci sono già: solo lampo e anello.
   function play(b) {
+    if (held?.b.q === b.q) return flash(b);
     if (scenes.length >= MAX_SCENES) scenes.shift();
-    scenes.push({ b, ...where(b), a: hash(b.q) * Math.PI * 2, style: figureOf(b.style), soldiers: b.hex >= 0,
-      colors: teamColors(b), slots: [-1, -1], ms: 0 });
+    scenes.push(sceneOf(b));
+  }
+
+  // Scena che resta: quella della battaglia b, o nessuna (null). Se la battaglia è già in scena continua da lì.
+  function hold(b) {
+    if (b && held?.b.q === b.q) return;
+    if (held) leaving = { ...held, out: 0 };
+    held = null;
+    if (!b) return;
+    const k = scenes.findIndex(s => s.b.q === b.q);
+    held = k >= 0 ? scenes.splice(k, 1)[0] : sceneOf(b);
   }
 
   // Solo lampo e anello (velocità alte).
@@ -252,7 +251,9 @@ export function createBattleFx(scene, grid, top, seaY, teams = () => NEUTRAL) {
   // Avanza le scene di dtMs e scrive le istanze.
   const o = new THREE.Object3D(), c = new THREE.Color();
   const used = new Map();
-  let glows = 0;
+  let glows = 0, sparks = 0;
+  const reduce = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+  const still = () => !!reduce?.matches;
   function glowAt(x, y, z, ms) {
     if (ms < 0) return;
     const f = ms / FLASH_MS, r = ms / RING_MS;
@@ -278,80 +279,153 @@ export function createBattleFx(scene, grid, top, seaY, teams = () => NEUTRAL) {
     glows++;
   }
 
-  function soldiers(s) {
-    const fig = figures.get(s.style);
-    const ux = Math.cos(s.a), uz = Math.sin(s.a), sec = s.ms / 1000;
-    const advance = smooth(150, CLASH_MS, s.ms);
-    const size = SOLDIER * smooth(0, 300, s.ms) * (1 - smooth(SCENE_MS - OUT_MS, SCENE_MS, s.ms));
+  // Un'istanza del modello name, col gruppo g (−1 senza colore), nel punto a (d, lat) km dal centro della scena s
+  // lungo l'asse dello scontro e di traverso, y km sopra il suolo, verso dir, col rollio roll.
+  function put(s, name, g, d, lat, y, dir, size, roll = 0) {
+    const m = models.get(name), n = used.get(name) ?? 0, ux = Math.cos(s.a), uz = Math.sin(s.a);
+    o.position.set(s.x + (ux * d - uz * lat) * s.k, s.y + y * s.k, s.z + (uz * d + ux * lat) * s.k);
+    o.rotation.set(0, dir, roll, "YXZ");
+    o.scale.setScalar(size * s.k);
+    o.updateMatrix();
+    m.gear.setMatrixAt(n, o.matrix);
+    if (m.cloth) {
+      m.cloth.setMatrixAt(n, o.matrix);
+      m.cloth.setColorAt(n, s.colors[g]);
+      if (s.slots[g] < 0) s.slots[g] = n;
+    }
+    used.set(name, n + 1);
+  }
+
+  // Colpo di cannone: un lampo piccolo a (d, lat, y) km, ogni period millisecondi, sfasato di shift periodi.
+  function shot(s, d, lat, y, period, shift) {
+    const f = ((s.ms / period + shift) % 1) * period / SPARK_MS;
+    if (f >= 1 || still() || sparks >= sparkMesh.instanceMatrix.count) return;
+    const ux = Math.cos(s.a), uz = Math.sin(s.a);
+    o.position.set(s.x + (ux * d - uz * lat) * s.k, s.y + y * s.k, s.z + (uz * d + ux * lat) * s.k);
+    o.rotation.set(0, 0, 0);
+    o.scale.setScalar((0.08 + 0.16 * f) * s.k);
+    o.updateMatrix();
+    sparkMesh.setMatrixAt(sparks, o.matrix);
+    sparkMesh.setColorAt(sparks++, c.setRGB(2.6, 1.7, 0.7).multiplyScalar((1 - f) ** 1.5));
+  }
+
+  function soldiers(s, size, advance, sec) {
+    const siege = !!s.cast.walls;
     for (let g = 0; g < 2; g++) {
-      const side = g ? 1 : -1;
+      const side = g ? 1 : -1, dir = Math.atan2(-side * Math.cos(s.a), -side * Math.sin(s.a));
       for (let k = 0; k < PER_SIDE; k++) {
         const row = k >= PER_SIDE / 2 ? 1 : 0, file = (k % (PER_SIDE / 2)) - 1;
-        let d = THREE.MathUtils.lerp(FROM_KM, TO_KM, advance) + row * ROW_KM;
-        if (s.ms > CLASH_MS) d -= 0.16 * Math.max(0, Math.sin(sec * 11 + k * 1.7 + g * 2.1));
-        const lat = file * FILE_KM + (hash(s.b.q + g + k) - 0.5) * 0.12;
+        let d = THREE.MathUtils.lerp(FROM_KM, TO_KM, advance) + row * ROW_KM + (siege ? SIEGE_GAP_KM : 0);
+        if (advance >= 1) d -= 0.16 * Math.max(0, Math.sin(sec * 11 + k * 1.7 + g * 2.1));
+        const lat = file * FILE_KM + (hash(s.b.q + g + k) - 0.5) * 0.12 + (siege ? SIEGE_SHIFT_KM : 0);
         const bob = advance < 1 ? 0.07 * Math.abs(Math.sin(sec * 13 + k)) : 0;
-        o.position.set(s.x + ux * side * d - uz * lat, s.y + bob, s.z + uz * side * d + ux * lat);
-        o.rotation.set(0, Math.atan2(-side * ux, -side * uz), 0);
-        o.scale.setScalar(size);
-        o.updateMatrix();
-        const n = used.get(s.style) ?? 0;
-        if (k === 0) s.slots[g] = n;
-        fig.cloth.setMatrixAt(n, o.matrix);
-        fig.gear.setMatrixAt(n, o.matrix);
-        fig.cloth.setColorAt(n, s.colors[g]);
-        used.set(s.style, n + 1);
+        put(s, String(s.cast.soldier), g, side * d, lat, bob, dir, size);
+      }
+    }
+    if (!siege) return;
+    const front = Math.atan2(-Math.sin(s.a), Math.cos(s.a));       // verso i gruppi; la macchina guarda le mura
+    put(s, s.cast.walls, -1, 0, -WALLS_KM, 0, front, size);
+    const ram = s.cast.engine === "ariete";
+    const lat = ram ? -WALLS_KM + RAM_KM + 1 + 0.12 * Math.sin(sec * 3) : ENGINE_KM;
+    put(s, s.cast.engine, -1, 0, lat, 0, front + Math.PI, size);
+    if (s.cast.engine === "cannone" && advance >= 1) shot(s, 0, ENGINE_KM - 1.0, 0.65, 2600, 0);
+  }
+
+  function ships(s, size, advance, sec) {
+    const ram = RAMMING.has(s.cast.ship);
+    for (let g = 0; g < 2; g++) {
+      const side = g ? 1 : -1;
+      for (let k = 0; k < SHIPS_PER_SIDE; k++) {
+        const file = k - (SHIPS_PER_SIDE - 1) / 2, turn = k * 1.9 + g * 2.6;
+        let d, lat, dir;
+        if (ram) {               // prua contro prua, a file sfalsate
+          d = THREE.MathUtils.lerp(RAM_FROM_KM, RAM_TO_KM, advance) + Math.abs(file) * 0.3;
+          if (advance >= 1) d -= 0.1 * Math.max(0, Math.sin(sec * 2.4 + turn));
+          lat = file * RAM_FILE_KM + side * 0.16;
+          dir = Math.atan2(-side * Math.cos(s.a), -side * Math.sin(s.a)) + 0.08 * Math.sin(sec * 0.9 + turn);
+        } else {                 // due linee affiancate che si incrociano
+          d = THREE.MathUtils.lerp(LINE_FROM_KM, LINE_TO_KM, advance);
+          lat = file * LINE_FILE_KM - side * (1 - advance) * 1.2 + side * 0.2 * Math.sin(sec * 0.5);
+          dir = Math.atan2(-side * Math.sin(s.a), side * Math.cos(s.a));
+          if (advance >= 1) shot(s, side * (d - 0.22), lat, 0.22, 1900, hash(s.b.q + g + k));
+        }
+        put(s, s.cast.ship, g, side * d, lat, 0.03 * Math.sin(sec * 1.7 + turn), dir, ram ? size : size * LINE_SHIP, 0.07 * Math.sin(sec * 1.3 + turn));
       }
     }
   }
 
+  // Le figure di una scena: avvicinamento fino a CLASH_MS, poi lo scontro; una scena che scorre si chiude a
+  // SCENE_MS, quella della scheda aperta svanisce in OUT_MS alla chiusura. Con prefers-reduced-motion la scena
+  // della scheda aperta è ferma, a scontro cominciato.
+  function figures(s, stays) {
+    const frozen = stays && still(), ms = frozen ? CLASH_MS : s.ms;
+    const gone = stays ? (s.out === null ? 0 : smooth(0, OUT_MS, s.out)) : smooth(SCENE_MS - OUT_MS, SCENE_MS, ms);
+    const size = SOLDIER * (frozen ? 1 : smooth(0, 300, ms)) * (1 - gone), advance = smooth(150, CLASH_MS, ms);
+    s.slots = [-1, -1];
+    (s.cast.ship ? ships : soldiers)(s, size, advance, frozen ? 0 : ms / 1000);
+  }
+
+  // Altezza in pixel sullo schermo di un soldatino alla misura delle altre scene, nel punto della scena s.
+  function soldierPx(s) {
+    const far = cam.position.distanceTo(o.position.set(s.x, s.y, s.z));
+    return SOLDIER * heightPx / (2 * far * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));
+  }
+  // Ingrandimento della scena s perché un soldatino non scenda sotto HELD_MIN_PX pixel.
+  const zoomOf = s => (cam ? Math.max(1, HELD_MIN_PX / soldierPx(s)) : 1);
+
   function update(dtMs) {
     for (const s of scenes) s.ms += dtMs;
     for (const f of flashes) f.ms += dtMs;
-    for (let k = scenes.length - 1; k >= 0; k--) {
-      const s = scenes[k], end = s.soldiers ? SCENE_MS : RING_MS;
-      if (s.ms >= end) scenes.splice(k, 1);
-    }
+    for (let k = scenes.length - 1; k >= 0; k--) if (scenes[k].ms >= SCENE_MS) scenes.splice(k, 1);
     for (let k = flashes.length - 1; k >= 0; k--) if (flashes[k].ms >= RING_MS) flashes.splice(k, 1);
+    if (leaving && ((leaving.out += dtMs) >= OUT_MS || still())) leaving = null;
     used.clear();
-    glows = 0;
+    glows = sparks = 0;
     for (const s of scenes) {
-      if (s.soldiers) soldiers(s);
-      glowAt(s.x, s.y, s.z, s.soldiers ? s.ms - CLASH_MS : s.ms);
+      figures(s, false);
+      glowAt(s.x, s.y, s.z, s.ms - CLASH_MS);
     }
+    const stay = [held, leaving].filter(Boolean);
+    for (const s of stay) {
+      s.ms += dtMs;
+      s.k = zoomOf(s);
+      figures(s, true);
+      if (s === held) glowAt(s.x, s.y, s.z, s.ms - CLASH_MS);
+    }
+    above.visible = stay.some(s => s.k > HELD_ABOVE);
     for (const f of flashes) glowAt(f.x, f.y, f.z, f.ms);
-    for (const [style, { cloth, gear }] of figures) {
-      const n = used.get(style) ?? 0;
-      for (const m of [cloth, gear]) {
-        m.count = n;
-        m.visible = n > 0;
-        m.instanceMatrix.needsUpdate = true;
+    for (const [name, m] of models) {
+      const n = used.get(name) ?? 0;
+      for (const mesh of Object.values(m)) {
+        mesh.count = n;
+        mesh.visible = n > 0;
+        mesh.instanceMatrix.needsUpdate = true;
       }
-      cloth.instanceColor.needsUpdate = true;
+      if (m.cloth) m.cloth.instanceColor.needsUpdate = true;
     }
-    drawn = [0, 1, 2, 3, 4].map(st => used.get(st) ?? 0);
-    for (const m of [flashMesh, ringMesh]) {
-      m.count = glows;
-      m.visible = glows > 0;
+    for (const [m, n] of [[flashMesh, glows], [ringMesh, glows], [sparkMesh, sparks]]) {
+      m.count = n;
+      m.visible = n > 0;
       m.instanceMatrix.needsUpdate = true;
       m.instanceColor.needsUpdate = true;
     }
   }
 
-  // Toglie scene e lampi in corso (un salto nel tempo); i segnalini restano.
+  // Toglie scene e lampi in corso (un salto nel tempo); i segnalini e la scena della scheda aperta restano.
   function clear() {
     scenes.length = 0;
     flashes.length = 0;
     update(0);
   }
 
-  // Segno sulla battaglia b, null per spegnerlo. Non dipende dalla data mostrata: resta finché
-  // chi lo ha acceso non lo spegne. setCamera(camera, dist, heightPx): camera, sua distanza dal
+  // Segno e scena che resta sulla battaglia b, null per toglierli. Non dipendono dalla data mostrata: restano
+  // finché chi li ha accesi non li toglie. setCamera(camera, dist, heightPx): camera, sua distanza dal
   // punto guardato, altezza della finestra in pixel.
   let marked = null, cam = null, dist = 200, heightPx = 720;
   function mark(b) {
     marked = b ? { q: b.q, ...where(b), hex: b.hex >= 0 } : null;
     markParts.set(marked, cam, dist, heightPx);
+    hold(b);
   }
   function setCamera(camera, d, h) {
     cam = camera;
@@ -371,11 +445,11 @@ export function createBattleFx(scene, grid, top, seaY, teams = () => NEUTRAL) {
     const hex = `#${color.getHexString()}`;
     return NEUTRAL.includes(hex) ? "neutral" : hex;
   };
-  // Colori dei due gruppi delle scene coi soldatini, letti dalle istanze disegnate.
+  // Colori dei due gruppi delle scene in corso, letti dalle istanze disegnate.
   const read = new THREE.Color();
   function drawnTeams() {
-    return scenes.filter(s => s.soldiers && s.slots[0] >= 0).map(s => {
-      const cloth = figures.get(s.style).cloth;
+    return [...scenes, held].filter(s => s && s.slots[0] >= 0).map(s => {
+      const cloth = models.get(s.cast.ship ?? String(s.cast.soldier)).cloth;
       return { q: s.b.q, colors: s.slots.map(n => (cloth.getColorAt(n, read), label(read))) };
     });
   }
@@ -385,12 +459,28 @@ export function createBattleFx(scene, grid, top, seaY, teams = () => NEUTRAL) {
     return drawnTeams().find(s => s.q === b.q)?.colors ?? teamColors(b).map(c => label(c));
   }
 
+  // Riquadro sullo schermo delle figure della scheda aperta, [sinistra, destra, alto, basso] in pixel, null senza:
+  // i cartigli delle città lo lasciano libero.
+  function heldBox() {
+    if (!held || !cam) return null;
+    const px = soldierPx(held) * held.k / SOLDIER;       // pixel di un km della scena
+    const half = held.cast.ship ? OFFSHORE_KM : held.cast.walls ? 1.9 : 1.4;
+    o.position.set(held.x, held.y, held.z).project(cam);
+    const x = (o.position.x + 1) / 2 * heightPx * cam.aspect, y = (1 - o.position.y) / 2 * heightPx;
+    return [x - half * px, x + half * px, y - 2 * px, y + 0.9 * px];
+  }
+
   const active = () => scenes.length;
-  const stats = () => ({ scenes: scenes.length, flashes: flashes.length, markers: shown, soldiers: drawn,
-    teams: drawnTeams(), mark: markParts.state(marked, cam, heightPx) });
+  // Per le prove: soldiers = soldatini disegnati per foggia; figures = tutti i modelli disegnati, per nome; held =
+  // la scena della scheda aperta, con l'ingrandimento k, l'altezza in pixel di un soldatino intero (px) e il riquadro
+  // delle figure (box, come heldBox).
+  const stats = () => ({ scenes: scenes.length, flashes: flashes.length, markers: shown,
+    soldiers: Object.keys(SOLDIERS).map(name => used.get(name) ?? 0), figures: Object.fromEntries(used),
+    held: held && { q: held.b.q, k: held.k, px: cam ? held.k * soldierPx(held) : 0, ms: held.ms, box: heldBox() },
+    leaving: leaving?.b.q ?? null, teams: drawnTeams(), mark: markParts.state(marked, cam, heightPx) });
 
   return {
-    play, flash, addMarker, setMarkersUpTo, pickMarker, active, clear, stats, mark, setCamera, colorsOf, setTrail,
+    play, flash, addMarker, setMarkersUpTo, pickMarker, active, clear, stats, mark, heldBox, setCamera, colorsOf, setTrail,
     trail: () => trailParts.stats(),
     marked: () => marked?.q ?? null,
     update(dtMs) {

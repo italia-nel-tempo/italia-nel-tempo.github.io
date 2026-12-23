@@ -566,6 +566,32 @@ export function createHud(root, handlers) {
     fit();
   }
 
+  // Scheda di una battaglia aperta: sul telefono si accorcia e lascia spazio alle figure (style.css).
+  function setBattle(on) {
+    root.classList.toggle("battle-open", on);
+  }
+
+  // Punto {x, y} della finestra, in pixel, dove mettere un oggetto che occupa i punti points ([[dx, dy], …] intorno a
+  // sé) perché scheda, anno, tasti e comandi del tempo non lo coprano: il più vicino al centro. null se il centro va
+  // bene, o se non c'è posto.
+  function clearPoint(points) {
+    const rects = sels => sels.map(s => root.querySelector(s).getBoundingClientRect()).filter(r => r.width && r.height);
+    const column = rects(["#card", "#campaign-bar"]), head = rects(["#clock", "#panels"]), time = rects(["#time"]);
+    if (!column.length) return null;
+    const top = Math.min(...column.map(r => r.top)), left = Math.min(...column.map(r => r.left));
+    const under = Math.max(0, ...head.map(r => r.bottom)), beside = Math.max(0, ...head.map(r => r.right));
+    const foot = Math.min(innerHeight, ...time.map(r => r.top));
+    const dx = points.map(p => p[0]), dy = points.map(p => p[1]), cx = innerWidth / 2, cy = innerHeight / 2;
+    // spazi liberi [sinistra, destra, alto, basso]: sopra la colonna della scheda, fra i comandi e la colonna, sotto l'anno
+    const spots = [[0, innerWidth, under, top], [beside, left, 0, foot], [0, left, under, foot]]
+      .map(([l, r, t, b]) => [l - Math.min(...dx), r - Math.max(...dx), t - Math.min(...dy), b - Math.max(...dy)])
+      .filter(([l, r, t, b]) => l <= r && t <= b)
+      .map(([l, r, t, b]) => ({ x: Math.min(r, Math.max(l, cx)), y: Math.min(b, Math.max(t, cy)) }));
+    const far = p => Math.hypot(p.x - cx, p.y - cy);
+    const best = spots.sort((p, q) => far(p) - far(q))[0];
+    return best && far(best) > 0 ? best : null;
+  }
+
   // Caselle dei comandi in pixel della finestra, [sinistra, destra, alto, basso]: anno, era e legenda, tasti dei pannelli,
   // ricerca, campagna in corso ed elenco delle campagne, elenchi delle meraviglie e dei personaggi, quiz, scheda, notizie,
   // avviso, invito e comandi del tempo (BOX_SELECTORS). Quelle nascoste non contano.
@@ -581,5 +607,5 @@ export function createHud(root, handlers) {
 
   return { setLegend, setHighlight, setLens, setRelief, setTimeline, setMarks, marks: () => line.querySelectorAll(".tl-battle.lit").length,
     setWindow, window: () => win, setTime, setLife, setEra, setBanner, setPlaying, setSpeed,
-    setNews, setQuality, setSound, setInvite, setNotice, setPanel, closePanel, setLocked, boxes };
+    setNews, setQuality, setSound, setInvite, setNotice, setPanel, closePanel, setLocked, setBattle, clearPoint, boxes };
 }

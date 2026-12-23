@@ -37,12 +37,14 @@ export function createPick({ view, canvas, grid, terrain, board }) {
     }
   }
 
-  // Punto {x, y} della finestra, in pixel, della cima della tessera i.
+  // Punto {x, y} della finestra, in pixel, del punto (x, y, z) della scena.
   const p = new THREE.Vector3();
-  function screenOf(i) {
-    p.set(board.x[i], terrain.top(i), board.z[i]).project(view.camera);
+  function project(x, y, z) {
+    p.set(x, y, z).project(view.camera);
     return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight };
   }
+  // … e della cima della tessera i.
+  const screenOf = i => project(board.x[i], terrain.top(i), board.z[i]);
 
-  return { rayAt, hexUnder, screenOf };
+  return { rayAt, hexUnder, project, screenOf };
 }
