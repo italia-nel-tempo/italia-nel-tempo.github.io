@@ -5,7 +5,7 @@
 // personaggio coi segni della sua vita sulla plancia (lifefx.js) e sulla linea del tempo, vista nell'indirizzo, resa automatica, suono della battaglia scelta, ciclo di
 // disegno e window.app.
 // Con ?capture il ciclo non parte e la pagina avanza solo con app.tick (prove senza scheda grafica).
-import { chunk, dataFolder, images, load, oldTiles, prefetch as prefetchAround, quizFolder, shares as loadShares } from "./data.js";
+import { chunk, dataFolder, images, load, oldTiles, prefetch as prefetchAround, quizFiles, quizFolder, shares as loadShares } from "./data.js";
 import { makeGrid } from "./hexgrid.js";
 import { createScene } from "./scene.js";
 import { createTerrain, SWATCHES } from "./terrain.js";
@@ -19,7 +19,7 @@ import { COVERS, createCards, placeLine, sideColors, sourceLink } from "./cards.
 import { DEFAULT_LENS, lensName } from "./lenses.js";
 import { createAsk } from "./ask.js";
 import { createPick } from "./pick.js";
-import { decode, encode, hasDate, oldTile } from "./urlstate.js";
+import { NEW_ROUND, QUIZ_VERSION, decode, encode, hasDate, oldTile, roundLink } from "./urlstate.js";
 import { askedLevel, createQuality, halfImages, withoutLevel } from "./quality.js";
 import { createSound } from "./sound.js";
 import { STORE_KEY as CHART_KEY, createChart, initialOpen } from "./chart.js";
@@ -30,9 +30,10 @@ import { createMarvelPanel } from "./marvels.js";
 import { createPeoplePanel, target } from "./people.js";
 import { CATEGORY_EMBLEMS } from "./emblems.js";
 import { HOLD_MS, createCampaignPanel, neighbor, reached, startTime, steps as campaignSteps, trail } from "./campaign.js";
-import { PLACE_KM, createQuizPanel, judge, placeOf } from "./quiz.js";
+import { makeRound } from "./questions.js";
+import { PLACE_KM, createQuizPanel, freshRound, judge, placeOf } from "./quiz.js";
 import { loadQuiz } from "./quiz-v3/index.js";
-import { freshRound, linkTo, makeRng, makeRound } from "./quiz-v3/questions.js";
+import { makeRng, makeRound as makeRoundV3 } from "./quiz-v3/questions.js";
 import { createLifeMarks } from "./lifefx.js";
 import { atHome } from "./home.js";
 import { worldOf } from "./battle/site.js";
@@ -817,7 +818,7 @@ async function start(app, maxTexture) {
     touchUrl();
   }
 
-  // Quiz: null, oppure {seed, round, index, right, answered, last, done}. Il turno si prepara quando i dati del
+  // Quiz: null, oppure {id, round, index, right, answered, last, done}; id = il turno come sta nella vista (urlstate). Il turno si prepara quando i dati del
   // quiz e tutti i tratti dei territori della plancia sono arrivati (round vuoto fino ad allora). Durante il quiz il
   // tempo è fermo, la linea del tempo e i comandi del tempo non rispondono, la campagna è chiusa; un clic sulla plancia
   // non apre schede.
@@ -838,13 +839,20 @@ async function start(app, maxTexture) {
     seen.add(key);
     try { session?.setItem(SEEN_KEY, JSON.stringify([...seen])); } catch { /* resta in memoria */ }
   }
-  // Dati del quiz, più i tratti dei territori che la plancia mostra dopo ogni risposta. Una richiesta fallita si riprova
-  // all'apertura successiva.
-  const inputsForQuiz = () => Promise.all([loadQuiz(quizFolder(folder)), loadAll()]).then(([inputs]) => inputs);
+  // Ciò da cui nascono le domande, più i tratti dei territori che la plancia mostra dopo ogni risposta: i dati della pagina coi
+  // file del quiz, oppure quelli fermi della 3.3. Una richiesta fallita si riprova all'apertura successiva.
+  let quizData = null;
+  const inputsForQuiz = () => Promise.all([quizFiles(), loadAll()]).then(([files]) => (quizData ??= {
+    ...files, battles: data.battles, cities, places: data.places, board, states, people: data.people, wonders: data.wonders, range,
+    owners: at => timeline.ownersAt(at), neighbors: i => grid.neighbors(i), toLonLat: (x, z) => grid.xzToLl(x, z),
+  }));
+  const inputsForV3 = () => Promise.all([loadQuiz(quizFolder(folder)), loadAll()]).then(([inputs]) => inputs);
 
-  // Apre un turno: del seme dato (link q=) o, senza seme (pulsante «Quiz», «Rigioca»), di un seme nuovo il cui turno
-  // non ripete domande già poste nella visita.
-  async function startQuiz(seed = null) {
+  // Apre un turno: quello dato (di un link) o, senza (pulsante «Quiz», «Rigioca», link rovinato), uno nuovo che non ripete
+  // domande già poste nella visita.
+  async function startQuiz(id = null) {
+    if (id === NEW_ROUND) id = null;
+    const old = typeof id === "number";
     const token = ++quizToken;
     exitCampaign();
     setPlaying(false);
@@ -852,11 +860,11 @@ async function start(app, maxTexture) {
     setInvite(false);
     cards.hide();
     hud.setLocked(true);
-    quiz = { seed, round: [], index: 0, right: 0, answered: false, last: null, done: false };
+    quiz = { id, round: [], index: 0, right: 0, answered: false, last: null, done: false };
     quizPanel.message("Preparo le domande…");
     let inputs;
     try {
-      inputs = await inputsForQuiz();
+      inputs = await (old ? inputsForV3() : inputsForQuiz());
     } catch (e) {
       if (token !== quizToken) return;
       log(e);
@@ -864,9 +872,12 @@ async function start(app, maxTexture) {
       return;
     }
     if (token !== quizToken) return;
-    if (seed === null) ({ seed, round: quiz.round } = freshRound(inputs, seen));
-    else quiz.round = makeRound(inputs, makeRng(seed));
-    quiz.seed = seed;
+    if (old) quiz.round = makeRoundV3(inputs, makeRng(id));
+    else if (id) quiz.round = makeRound(inputs, Number(id.split(".")[1]));
+    else {
+      const { seed, round } = freshRound(s => makeRound(inputs, s), seen);
+      Object.assign(quiz, { id: `${QUIZ_VERSION}.${seed}`, round });
+    }
     touchUrl();
     if (!quiz.round.length) return quizPanel.message("Con questi dati non ci sono domande da fare.");
     present();
@@ -895,6 +906,18 @@ async function start(app, maxTexture) {
     return { x, z, card: own ? reveal.card : { kind: "t", id: [x, z] } };
   }
 
+  // Dove e quando porta una risposta: {t, x, z, card}, x e z null se la camera resta dov'è. Per una persona e per un'opera
+  // valgono le regole dei loro pannelli.
+  function revealOf(q) {
+    const { card: c } = q.reveal;
+    if (q.kind === "chi") return { t: q.reveal.t, ...placeOfAnswer(q) };
+    if (c.kind === "h") {
+      const { t: at, x = null, z = null } = target(personByQ.get(c.id), byQ);
+      return { t: at, x, z, card: c };
+    }
+    return c.kind === "w" ? { t: wonderById.get(c.id).t, ...wonderSpots.get(c.id), card: c } : q.reveal;
+  }
+
   // Risposta alla domanda in corso: esito, tempo e camera sul luogo e sull'anno, scheda con la sua fonte.
   function answerQuiz(reply) {
     if (!quiz?.round.length || quiz.done || quiz.answered) return;
@@ -903,9 +926,9 @@ async function start(app, maxTexture) {
     quiz.answered = true;
     quiz.last = res;
     if (res.right) quiz.right++;
-    report(setYear(q.reveal.t));
-    const { x, z, card: c } = q.kind === "chi" ? placeOfAnswer(q) : q.reveal;
-    travel.flyTo(x, z, Math.min(QUIZ_KM, travel.view().dist));
+    report(setYear(q.reveal.t ?? revealOf(q).t));            // il luogo di un «chi» si cerca fra gli stati di quella data
+    const { x, z, card: c } = revealOf(q);
+    if (x !== null && z !== null) travel.flyTo(x, z, Math.min(QUIZ_KM, travel.view().dist));
     ask.openCard(c);
     quizPanel.reveal(q, reply, res);
   }
@@ -935,8 +958,8 @@ async function start(app, maxTexture) {
   }
 
   async function copyQuizLink() {
-    if (quiz?.seed == null) return;
-    const link = linkTo(withoutLevel(location.href), quiz.seed);
+    if (quiz?.id == null) return;
+    const link = roundLink(withoutLevel(location.href), quiz.id);
     try {
       await navigator.clipboard.writeText(link);
       quizPanel.copied(true);
@@ -1032,7 +1055,7 @@ async function start(app, maxTexture) {
     clearTimeout(urlTimer);
     urlTimer = setTimeout(() => {
       const hash = encode({
-        t, cam: travel.view(), card, lens, campaign: campaign?.c.q ?? null, quiz: quiz?.seed ?? null,
+        t, cam: travel.view(), card, lens, campaign: campaign?.c.q ?? null, quiz: quiz?.id ?? null,
       });
       if (hash !== location.hash) history.replaceState(null, "", hash);
       written = location.hash;
@@ -1056,7 +1079,7 @@ async function start(app, maxTexture) {
     if (v.campaign !== (campaign?.c.q ?? null)) {
       if (!(v.campaign && enterCampaign(v.campaign, { keepTime: v.keepTime }))) exitCampaign();
     }
-    if (v.quiz !== (quiz?.seed ?? null)) {
+    if (v.quiz !== (quiz?.id ?? null)) {
       if (v.quiz) report(startQuiz(v.quiz));
       else exitQuiz();
     }
@@ -1108,7 +1131,7 @@ async function start(app, maxTexture) {
       sound: sound.state(), powerColors, lens, timelineMarks: hud.marks(),
       campaign: campaign && { q: campaign.c.q, name: campaign.c.name, following: campaign.following },
       quiz: quiz && {
-        seed: quiz.seed, total: quiz.round.length, index: quiz.index, right: quiz.right, answered: quiz.answered,
+        id: quiz.id, total: quiz.round.length, index: quiz.index, right: quiz.right, answered: quiz.answered,
         last: quiz.last, done: quiz.done, current: quiz.done ? null : quiz.round[quiz.index] ?? null,
       },
     }),
@@ -1116,7 +1139,7 @@ async function start(app, maxTexture) {
     exitCampaign,
     chooseWonder: id => chooseWonder(id),
     choosePerson: q => choosePerson(q),
-    startQuiz: seed => startQuiz(seed ?? null),
+    startQuiz: id => startQuiz(id ?? null),
     quiz: { answer: reply => answerQuiz(reply), next: () => nextQuiz() },
     exitQuiz,
     setLens,

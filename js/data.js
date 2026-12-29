@@ -2,7 +2,8 @@
 // territorio, che arrivano a richiesta con chunk(file) (prefetch(t) li chiede in anticipo), il grafico delle potenze, che arriva
 // alla sua prima apertura con shares(), e la tabella delle tessere della 3.3, che arriva con oldTiles() quando si apre un
 // link che ne porta una. La cartella è data/ oppure quella di ?data=, se è un percorso relativo.
-// I dati del quiz stanno per conto loro (quiz-v3/index.js), nella cartella di quizFolder.
+// Anche i file del quiz arrivano alla sua prima apertura, con quizFiles(). I dati del quiz della 3.3 stanno per conto loro
+// (quiz-v3/index.js), nella cartella di quizFolder.
 import { attire } from "./battles.js";
 import { CORNERS } from "./hexgrid.js";
 import { inflate, join, undo } from "./packed.js";
@@ -30,7 +31,7 @@ export function dataFolder(search, pageHref) {
   return new URL(folder, pageHref).origin === new URL(pageHref).origin ? folder : DEFAULT;
 }
 
-// Cartella dei dati del quiz: quiz-v3/ accanto alla pagina o, con ?data=, dentro la cartella dei dati.
+// Cartella dei dati del quiz della 3.3: quiz-v3/ accanto alla pagina o, con ?data=, dentro la cartella dei dati.
 export const quizFolder = folder => (folder === DEFAULT ? "quiz-v3/" : `${folder}quiz-v3/`);
 
 // Una copia in memoria si usa solo se il server dice che è ancora buona: codice e dati vanno insieme.
@@ -172,6 +173,12 @@ export function chunk(file) {
 
 // shares.json della cartella caricata (grafico delle potenze).
 export const shares = () => json("shares.json");
+
+// I file che servono solo al quiz: {facts, doubled, hand}.
+export async function quizFiles() {
+  const [facts, doubled, hand] = await Promise.all(["quiz-facts.json", "doubled.json", "hand-sources.json"].map(file => json(file)));
+  return { facts, doubled, hand };
+}
 
 // tiles-v3.json della cartella caricata (tessere della plancia a 5 km della 3.3, per urlstate.oldTile).
 export const oldTiles = () => json("tiles-v3.json");

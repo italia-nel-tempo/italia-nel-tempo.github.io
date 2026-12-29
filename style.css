@@ -512,6 +512,8 @@ a.panel-toggle { display: inline-flex; align-items: center; color: inherit; text
 .phone .scene-end #card .body > :is(.pager, .date, .name) { order: 0; }
 .phone .scene-end #card .body > :is(.scene, .outcome) { order: 1; }
 .phone .list-panel { padding: 10px 12px; max-height: min(46vh, max(var(--list-h, 46vh), 150px)); }
+/* La domanda più lunga con le sue quattro risposte, anche su uno schermo basso */
+.phone #column:has(#quiz[data-mode="ask"]:not([hidden], .answered)) { max-height: max(46vh, 364px); }
 .phone #quiz { padding: 8px 12px 10px; margin-bottom: 4px; }
 .phone #quiz .prompt { font-size: 18px; margin: 6px 0 8px; }
 .phone #quiz .choices button { min-height: 42px; }

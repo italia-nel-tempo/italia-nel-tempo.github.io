@@ -1,5 +1,5 @@
 // Quiz: punteggio, card finale, luogo da mostrare dopo una risposta e pannello nella colonna di destra (domanda, risposta
-// con la fonte, card finale). Le domande le genera quiz-v3/questions.js; il turno in corso lo tiene main.js.
+// con la fonte, card finale). Le domande le genera questions.js, per i link della 3.3 quiz-v3/questions.js; il turno in corso lo tiene main.js.
 import { EMBLEMS } from "./emblems.js";
 import { yearLabel } from "./time.js";
 
@@ -14,6 +14,21 @@ export const REGION_IN = {
   "Toscana": "in Toscana", "Trentino-Alto Adige/Südtirol": "nel Trentino-Alto Adige/Südtirol", "Umbria": "in Umbria",
   "Valle d'Aosta/Vallée d'Aoste": "in Valle d'Aosta/Vallée d'Aoste", "Veneto": "nel Veneto",
 };
+
+// Seme nuovo per un turno aperto dal pulsante: un intero da 1 a 2^31 − 1.
+export const newSeed = () => 1 + Math.floor(Math.random() * 2147483646);
+
+// Turno del pulsante: il primo dei semi dati da nextSeed() (al massimo tries) il cui turno, make(seme), non ha domande in
+// seen; se nessuno, quello che ne ripete meno (il primo, a parità). → {seed, round}
+export function freshRound(make, seen, nextSeed = newSeed, tries = 40) {
+  let best = null;
+  for (let k = 0; k < tries; k++) {
+    const seed = nextSeed(), round = make(seed), repeated = round.filter(q => seen.has(q.key)).length;
+    if (!best || repeated < best.repeated) best = { seed, round, repeated };
+    if (!repeated) break;
+  }
+  return { seed: best.seed, round: best.round };
+}
 
 // Card finale per fascia (band): titolo e messaggio, come nell'anteprima approvata.
 export const RESULTS = [
@@ -47,6 +62,21 @@ export function band(right, total) {
 
 // Giudizio della risposta: la scelta giusta.
 export const judge = (question, reply) => ({ right: reply === question.answer });
+
+// Un testo chiuso da un punto, se non finisce già con un segno che chiude («Umberto D.», «Quo vadis?»).
+const closed = text => (/[.!?…][»”"]?$/.test(text) ? text : `${text}.`);
+
+// La riga che si legge dopo la risposta: dice sempre qual era quella giusta, perché sul telefono le scelte spariscono.
+export function answerLine({ kind, answer, after }) {
+  if (kind === "fatto") return after ? `${closed(answer)} ${after}` : closed(answer);
+  if (kind === "chi") return `Lo stato era: ${closed(answer)}`;
+  if (kind === "quando") return closed(`Si combatté nel ${yearLabel(answer)}`);
+  if (kind === "dove") return `Si combatté ${REGION_IN[answer]}.`;
+  if (kind === "opera") return `È ${/^«.*»$/.test(answer) ? answer : `«${answer}»`}.`;
+  if (kind === "comandante") return `Comandava ${closed(answer)}`;
+  if (kind === "comune") return `Si trova nel comune di ${closed(answer)}`;
+  return closed(`Era il ${yearLabel(answer)}`);                 // premio ed evento
+}
 
 // Un punto preso sulla plancia a 5 km della 3.3 (link a un luogo, luogo di una domanda) cerca la sua tessera nella plancia
 // della pagina entro questa distanza.
@@ -82,7 +112,7 @@ export function createQuizPanel(root, handlers) {
   const source = $(".source a"), nextEl = $(".next"), result = $(".result");
   const copyEl = $(".copy"), manual = $(".manual"), manualInput = $(".manual input");
   let current = null, copyTimer = 0;
-  const choiceLabel = (q, c) => (q.kind === "quando" ? yearLabel(c) : c);
+  const choiceLabel = (q, c) => (typeof c === "number" ? yearLabel(c) : c);
 
   $(".exit").addEventListener("click", () => handlers.exit());
   $(".result .close").addEventListener("click", () => handlers.exit());
@@ -125,7 +155,7 @@ export function createQuizPanel(root, handlers) {
       b.textContent = choiceLabel(q, c);
       return b;
     }));
-    choices.classList.toggle("years", q.kind === "quando");
+    choices.classList.toggle("years", typeof q.answer === "number");
     feedback.hidden = true;
     el.classList.remove("answered");
     nextEl.textContent = index + 1 < total ? "Domanda successiva" : "Vedi il risultato";
@@ -145,9 +175,7 @@ export function createQuizPanel(root, handlers) {
     }
     outcome.textContent = res.right ? "Giusto." : "Sbagliato.";
     outcome.className = `outcome ${res.right ? "right" : "wrong"}`;
-    answerEl.textContent = q.kind === "chi" ? `Governava ${q.answer}.`
-      : q.kind === "quando" ? `Si combatté nel ${yearLabel(q.answer)}.`
-        : `Si combatté ${REGION_IN[q.answer]}.`;
+    answerEl.textContent = answerLine(q);
     source.textContent = q.source.label;
     source.href = q.source.url;
     feedback.hidden = false;

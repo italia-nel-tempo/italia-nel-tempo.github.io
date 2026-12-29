@@ -1,4 +1,4 @@
-// Vista ↔ indirizzo della pagina: #t=1861.21&c=x,z,dist,az,pol&s=tipo:id&l=lente&g=campagna&q=seme
+// Vista ↔ indirizzo della pagina: #t=1861.21&c=x,z,dist,az,pol&s=tipo:id&l=lente&g=campagna&k=1.seme
 // Tipi di scheda: b battaglia (id = q, lettere, cifre e _), w meraviglia (id di wonders.json, minuscole,
 // cifre e -), h personaggio (id = q di people.json, Q seguito da cifre), t luogo (id = [x, z], km della plancia, con due
 // decimali), c comune (id = indice ≥ 0).
@@ -6,8 +6,12 @@
 // ridà il centro con la tabella tiles-v3.json. La pagina non lo scrive.
 // Lente: contese o rilievo; assente (o non valida) = potenze.
 // Campagna: q della guerra (lettere, cifre e _); assente (o non valida) = nessuna.
-// Quiz: seme del turno, un intero da 1 a 2^32 − 1; assente (o non valido) = nessun quiz.
+// Quiz: k=<versione>.<seme> è un turno di oggi, q=<seme> uno della 3.3; il seme è un intero da 1 a 2^32 − 1. Nella vista quiz è
+// "1.<seme>", il numero del seme per la 3.3, NEW_ROUND per un k= rovinato o di una versione che non c'è (si apre un turno
+// nuovo), null senza quiz o con un q= non valido.
 import { DEFAULT_LENS, lensName } from "./lenses.js";
+
+export const QUIZ_VERSION = 1, NEW_ROUND = "nuovo";
 
 const NUMBER = /^-?\d+(\.\d+)?$/;
 const FAR_KM = 10000;     // un luogo più lontano di così dal centro della plancia è un indirizzo rovinato
@@ -24,8 +28,21 @@ export function encode(view) {
   if (card) parts.push(`s=${card.kind}:${cardId(card)}`);
   if (lens && lens !== DEFAULT_LENS) parts.push(`l=${lens}`);
   if (campaign) parts.push(`g=${campaign}`);
-  if (quiz) parts.push(`q=${quiz}`);
+  if (quiz) parts.push(quizPart(quiz));
   return `#${parts.join("&")}`;
+}
+
+// Il pezzo dell'indirizzo che apre il turno quiz della vista.
+export const quizPart = quiz => (typeof quiz === "number" ? `q=${quiz}` : `k=${quiz}`);
+
+// Indirizzo della pagina href con il solo turno: «…#k=1.<seme>».
+export const roundLink = (href, quiz) => `${String(href).split("#")[0]}#${quizPart(quiz)}`;
+
+const seedOf = s => (s != null && /^[1-9]\d{0,9}$/.test(s) && Number(s) < 2 ** 32 ? Number(s) : null);
+function parseQuiz(fields) {
+  if (!fields.has("k")) return seedOf(fields.get("q"));
+  const [version, seed, ...rest] = String(fields.get("k")).split(".");
+  return version === String(QUIZ_VERSION) && !rest.length && seedOf(seed) ? `${version}.${seed}` : NEW_ROUND;
 }
 
 // Un numero scritto con cifre che resta finito: una cifra lunghissima diventa infinita.
@@ -78,7 +95,7 @@ export const hasDate = hash => dateOf(fieldsOf(hash)) !== null;
 
 // Sempre una vista valida: un pezzo mancante o non valido prende il valore di defaults, t si
 // riporta in range = [inizio, fine], una scheda malformata diventa null; la lente assente o non
-// valida è potenze, qualunque sia quella di defaults; la campagna e il quiz assenti o malformati sono null.
+// valida è potenze, qualunque sia quella di defaults; la campagna assente o malformata è null.
 export function decode(hash, range, defaults) {
   const fields = fieldsOf(hash), t = dateOf(fields) ?? defaults.t;
   const cam = (fields.get("c") != null && parseCam(fields.get("c"))) || { ...defaults.cam };
@@ -86,9 +103,7 @@ export function decode(hash, range, defaults) {
   const lens = lensName(fields.get("l"));
   const g = fields.get("g");
   const campaign = g != null && /^[A-Za-z0-9_]+$/.test(g) ? g : null;
-  const qv = fields.get("q");
-  const quiz = qv != null && /^[1-9]\d{0,9}$/.test(qv) && Number(qv) < 2 ** 32 ? Number(qv) : null;
-  return { t: Math.min(range[1], Math.max(range[0], t)), cam, card, lens, campaign, quiz };
+  return { t: Math.min(range[1], Math.max(range[0], t)), cam, card, lens, campaign, quiz: parseQuiz(fields) };
 }
 
 // Centro [x, z] della tessera index della plancia a 5 km, null se non c'è. table = tiles-v3.json {d, rows}: d = lato
