@@ -10,7 +10,7 @@ export const DEFAULT_LENS = LENSES[0];
 // a 9 classi (la 3, a metà tra la 4 e la 5, la 6, a metà tra la 7 e la 8, la 9), con salti di chiarezza
 // ampi perché i passi si distinguano anche sotto le luci della plancia; senza le prime due, troppo
 // vicine al bianco della neve. Il rosso non si confonde col mare (azzurri e blu) né con lo sfondo della
-// plancia (#071a22, blu petrolio quasi nero) né col verde e l'ocra del terreno.
+// plancia (#10293c, blu scuro) né col verde e l'ocra del terreno.
 export const RAMP = ["#fcbba1", "#fc7e5e", "#ef3b2c", "#b81419", "#67000d"];
 // Primo numero di battaglie di ogni passo: 1, 2–3, 4–7, 8–15, 16 e oltre.
 const FROM = [1, 2, 4, 8, 16];

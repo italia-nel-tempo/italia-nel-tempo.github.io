@@ -1,8 +1,8 @@
 // Pagina «Come è fatto»: legge data/report.json e scrive ogni numero negli elementi con
-// data-report="percorso.della.chiave" (data-format: "cifre", "decimi", "anno", "quota", "data" o
+// data-report="percorso.della.chiave" (data-format: "cifre", "decimi", "misura", "anno", "quota", "data" o
 // nessuno), solo come testo. Costruisce le righe delle tabelle e degli elenchi (fonti, date di
 // riferimento con le loro carte, righe della tabella a mano per periodo, scarti delle battaglie,
-// licenze, verdetti, meraviglie per tipo, meraviglie con la voce che dà l'anno, le perdite e il punto, fondazioni delle
+// licenze, verdetti, meraviglie per tipo, meraviglie con la voce che dà l'anno, le perdite e il punto, misure dei modelli, fondazioni delle
 // città con la voce che dà l'anno,
 // livelli del quiz, regole delle categorie dei personaggi, personaggi scelti per era e categoria, scarti dei
 // personaggi) e il grafico della copertura nel tempo in SVG. Gli indirizzi
@@ -39,7 +39,7 @@ const group = n => {
 };
 
 // Testo di un valore del rapporto: interi col punto delle migliaia (i decimali si arrotondano),
-// "cifre" senza separatori (un seme, un numero di riga), "anno" come l'etichetta dell'anno della
+// "cifre" senza separatori (un seme, un numero di riga), "misura" con tutti i suoi decimali, "anno" come l'etichetta dell'anno della
 // plancia, "quota" in percento con un decimale, "data" da AAAA-MM-GG, liste separate da virgole.
 // Un valore che manca o del tipo sbagliato è un errore.
 export function fmt(value, format) {
@@ -54,10 +54,14 @@ export function fmt(value, format) {
     return formatDate([+m[1], +m[2], +m[3]], "day");
   }
   if (format === undefined) return number ? group(Math.round(value)) : value;
-  if (!["cifre", "decimi", "anno", "quota"].includes(format)) throw new Error(`formato sconosciuto: ${format}`);
+  if (!["cifre", "decimi", "misura", "anno", "quota"].includes(format)) throw new Error(`formato sconosciuto: ${format}`);
   if (!number) throw new Error(`formato ${format} senza un numero: ${value}`);
   if (format === "cifre") return String(value);
   if (format === "decimi") return value.toFixed(1).replace(".", ",");
+  if (format === "misura") {
+    const [whole, decimals] = String(value).split(".");
+    return group(Number(whole)) + (decimals ? `,${decimals}` : "");
+  }
   if (format === "anno") return yearLabel(value);
   return (value * 100).toFixed(1).replace(".", ",") + "%";
 }
@@ -151,6 +155,25 @@ export function pointLink(url) {
   const m = WIKI.exec(url);
   if (!m) throw new Error(`pagina del punto rappresentativo fuori da Wikidata e da Wikipedia: ${url}`);
   return { href: url, label: decodeURIComponent(m[2]).replaceAll("_", " ") };
+}
+
+// Nome leggibile e unità di una misura di forme.csv: «altezza_colonne_m» → altezza colonne, m; senza unità è un conteggio.
+const UNITS = { _m: "m", _gradi: "gradi", _percento: "%" };
+export function measureName(key) {
+  const end = Object.keys(UNITS).find(u => key.endsWith(u));
+  return { name: (end ? key.slice(0, -end.length) : key).replaceAll("_", " "), unit: end ? UNITS[end] : "" };
+}
+
+// Link alla pagina da cui viene una misura; label = il sito, per Wikipedia con la lingua. Un indirizzo che non è https è
+// un errore.
+const LANGUAGES = { it: "italiano", en: "inglese", de: "tedesco", fr: "francese", es: "spagnolo", pl: "polacco" };
+const SITES = { "commons.wikimedia.org": "Wikimedia Commons", "www.openstreetmap.org": "OpenStreetMap" };
+export function measureLink(url) {
+  const href = httpsLink(url);
+  if (!href) throw new Error(`fonte di una misura che non è un indirizzo https: ${url}`);
+  const host = new URL(href).host, lang = /^([a-z]{2,3})\.wikipedia\.org$/.exec(host)?.[1];
+  if (lang) return { href, label: LANGUAGES[lang] ? `Wikipedia in ${LANGUAGES[lang]}` : `Wikipedia (${lang})` };
+  return { href, label: SITES[host] ?? host.replace(/^www\./, "") };
 }
 
 // Etichette dei tipi delle meraviglie, quelle del pannello: {tipo: etichetta plurale}, nell'ordine di KINDS.
@@ -326,6 +349,33 @@ function wonderRows(doc, rep) {
   });
 }
 
+// Misure dei modelli delle meraviglie: un blocco da aprire per opera, col suo nome; la tabella (misura, valore con l'unità,
+// link alla fonte, nota) si costruisce alla prima apertura.
+function measureBlocks(doc, rep) {
+  const box = doc.getElementById("wonder-measures");
+  rep.forme.elenco.forEach((work, i) => {
+    for (const [, , url] of work.misure) measureLink(url);     // una fonte sbagliata si vede subito, non all'apertura del blocco
+    const path = `forme.elenco.${i}`, block = box.appendChild(el(doc, "details"));
+    block.appendChild(el(doc, "summary")).append(slot(doc, `${path}.nome`));
+    block.addEventListener("toggle", () => fill(block.appendChild(measureTable(doc, work, path)), rep), { once: true });
+  });
+}
+
+function measureTable(doc, work, path) {
+  const wrap = el(doc, "div", { class: "table-wrap" }), table = wrap.appendChild(el(doc, "table"));
+  const head = table.appendChild(el(doc, "thead")).appendChild(el(doc, "tr")), body = table.appendChild(el(doc, "tbody"));
+  for (const label of ["Misura", "Valore", "Fonte", "Nota"]) head.append(el(doc, "th", { scope: "col" }, label));
+  work.misure.forEach(([key, , url], k) => {
+    const tr = body.appendChild(el(doc, "tr")), { name, unit } = measureName(key), link = measureLink(url);
+    const cell = (tag, label, attrs = {}) => tr.appendChild(el(doc, tag, { "data-label": label, ...attrs })).appendChild(el(doc, "div"));
+    cell("th", "Misura", { scope: "row" }).append(name);
+    cell("td", "Valore").append(slot(doc, `${path}.misure.${k}.1`, "misura"), unit && ` ${unit}`);
+    cell("td", "Fonte").append(el(doc, "a", { href: link.href, rel: "noopener noreferrer" }, link.label));
+    cell("td", "Nota").append(slot(doc, `${path}.misure.${k}.3`));
+  });
+  return wrap;
+}
+
 // Anno di una fondazione nella tabella delle città, come lo scrive la scheda del luogo: «forse» prima dell'anno,
 // «circa» dopo; legend = data tradizionale. Un'altra approssimazione è un errore.
 export function foundingYear(e) {
@@ -487,6 +537,35 @@ function version3Verdicts(doc, rep) {
   periodTable(doc, "#verdicts-version-3", [...columns, ["In tutto", "verification.versione_3"]], rows);
 }
 
+// Verifica della versione 4: una colonna per parte (coppie luogo–anno vicine a un confine, lontane) e una per il totale.
+const VERSION_4_PARTS = { vicine: "Vicino a un confine", lontane: "Lontano dai confini" };
+
+function version4Verdicts(doc, rep) {
+  const stage = rep.verification.versione_4;
+  const columns = Object.keys(stage.parti).map(name => {
+    if (!VERSION_4_PARTS[name]) throw new Error(`report.json: parte ${name} della verifica della versione 4 senza nome`);
+    return [VERSION_4_PARTS[name], `verification.versione_4.parti.${name}`];
+  });
+  const rows = [["Coppie controllate", "campione"], ...Object.keys(stage.per_verdetto).map(v => [v, `per_verdetto.${v}`]),
+    ["Corrette dopo la verifica", "corrette"], ["Tenute com'erano", "tenute"]];
+  periodTable(doc, "#verdicts-version-4", [...columns, ["In tutto", "verification.versione_4"]], rows);
+}
+
+// Verifica della versione 5: una colonna per tabella della scena animata e una per il totale; sotto, il secondo controllo.
+const VERSION_5_PARTS = { vincitori: "Vincitori", elementi: "Elementi della scena", assedianti: "Chi assediava", uniformi: "Uniformi",
+  "date, ponti e vincitori": "Date, ponti e vincitori", "vincitori restanti": "Vincitori restanti" };
+
+function version5Verdicts(doc, rep) {
+  const stage = rep.verification.versione_5;
+  const columns = group => Object.keys(stage[group]).map(name => {
+    if (!VERSION_5_PARTS[name]) throw new Error(`report.json: parte ${name} della verifica della versione 5 senza nome`);
+    return [VERSION_5_PARTS[name], `verification.versione_5.${group}.${name}`];
+  });
+  const rows = [["Righe controllate", "campione"], ...Object.keys(stage.per_verdetto).map(v => [v, `per_verdetto.${v}`])];
+  periodTable(doc, "#verdicts-version-5", [...columns("parti"), ["In tutto", "verification.versione_5"]], [["Righe della tabella", "righe_tabella"], ...rows]);
+  periodTable(doc, "#verdicts-version-5-review", columns("riesame"), rows);
+}
+
 // Regole delle categorie dei personaggi: fonte, valore (col link all'elemento di Wikidata), etichetta e categoria.
 function peopleRules(doc, rep) {
   const body = doc.querySelector("#people-rules tbody");
@@ -586,7 +665,7 @@ function drawCoverage(doc, cov) {
 // Riempie la pagina; la Promise si risolve col rapporto, o si rifiuta mostrando l'avviso.
 export async function start(doc = document, url = "data/report.json", soundsUrl = "audio/sources.json") {
   try {
-    const [res, snd] = await Promise.all([fetch(url), fetch(soundsUrl)]);
+    const [res, snd] = await Promise.all([url, soundsUrl].map(file => fetch(file, { cache: "no-cache" })));
     if (!res.ok) throw new Error(`report.json: risposta ${res.status}`);
     if (!snd.ok) throw new Error(`audio/sources.json: risposta ${snd.status}`);
     const rep = await res.json();
@@ -611,7 +690,10 @@ export async function start(doc = document, url = "data/report.json", soundsUrl 
     stage4Verdicts(doc, rep);
     version2Verdicts(doc, rep);
     version3Verdicts(doc, rep);
+    version4Verdicts(doc, rep);
+    version5Verdicts(doc, rep);
     wonderRows(doc, rep);
+    measureBlocks(doc, rep);
     foundingRows(doc, rep);
     quizLevels(doc, rep);
     fill(doc, rep);

@@ -1,13 +1,14 @@
 // Interrogare la plancia: riquadro della tessera sotto il puntatore, clic sulla plancia (scheda
-// della battaglia, della meraviglia o del luogo), scheda del personaggio, scheda del luogo con chi ha governato la tessera e le battaglie
+// della battaglia, della meraviglia o del luogo) e su un modello, scheda del personaggio, scheda del luogo con chi ha governato la tessera e le battaglie
 // vicine, ricerca del comune, delle opere e delle persone. Tessera e segnalino sotto il puntatore li trovano le funzioni pick
-// che arrivano da main (raggio della camera → piano → tessera; raggio → segnalino).
+// che arrivano da main (raggio della camera → suolo → tessera; raggio → segnalino; raggio → modello).
 import { makeSearch } from "./search.js";
 import { yearLabel } from "./time.js";
 import { displayName, lifeSpan } from "./people.js";
 import { ABROAD, NEAR_KM, comuneLine, createSearch, createTip, founding, periodRows, tileLines } from "./cards.js";
 
 const CLICK_PX = 5;     // oltre, è un trascinamento e non un clic
+const PIN_PX = { mouse: 3, touch: 10 };   // margine attorno a un segnalino sulle tessere di un'opera
 const NEWS_KM = 220;    // un clic sulla notizia avvicina la camera a questa distanza (se è più lontana)
 const SEARCH_KM = 160;  // la ricerca porta la camera sul comune, almeno a questa distanza
 
@@ -22,33 +23,36 @@ export function personEntry(p, all) {
   return { kind: "h", id: p.q, name: displayName(p, all), label: `${displayName(p)} · ${lifeSpan(p)}` };
 }
 
-// deps = {data, wonders, timeline, battles, all, cards, view, canvas, pick: {hex(x, y), marker(x, y)},
+// deps = {data, wonders, spots, wonderTiles, timeline, battles, all, cards, view, canvas, tileAt, pick: {hex(x, y), marker(x, y, px)},
 // now, missing, lens, loadChunk, log, choose: {wonder(id), person(q)}}: wonders = le meraviglie dell'arco in ordine di anno, lo
-// stesso elenco del pannello «Meraviglie»; battles = indice delle battaglie dell'arco, all = di tutte;
-// cards = createCards; now() = data mostrata; missing() = il tratto della data mostrata non è arrivato
-// perché la sua richiesta è fallita; lens() = lente mostrata (con «contese» il riquadro dice anche
+// stesso elenco del pannello «Meraviglie»; spots = Map dall'id di un'opera al posto del suo modello (wonders.spots); wonderTiles =
+// Map dall'id di un'opera all'insieme delle sue tessere; pick.hex = tessera sotto un punto della finestra; pick.marker = battaglia
+// del segnalino vicino a quel punto o, con px, toccato entro px pixel; battles = indice delle battaglie dell'arco, all = di tutte;
+// tileAt(x, z) = tessera di un punto della plancia, −1 se non c'è; cards = createCards; now() = data mostrata;
+// missing() = il tratto della data mostrata non è arrivato perché la sua richiesta è fallita; lens() = lente mostrata (con «contese» il riquadro dice anche
 // le battaglie entro il raggio di contested.json); loadChunk(file) = richiesta del tratto, che lo
 // aggiunge a timeline; log(errore) = scrive l'errore in console; claim() = vero se il clic sulla plancia lo prende
 // qualcun altro (il quiz), che allora non apre schede; quiet() = vero mentre il riquadro
 // non si deve mostrare (una domanda del quiz in attesa di risposta); choose.wonder(id) = scelta di un'opera
 // nella ricerca (porta la plancia al suo luogo e al suo anno); choose.person(q) = scelta di una persona nella ricerca
 // (regola del clic del pannello «Personaggi»).
-// Una meraviglia conta sulla sua tessera dall'anno di costruzione (data mostrata ≥ t della meraviglia), anche
+// Una meraviglia conta su tutte le sue tessere (quella del punto, quella dove poggia il modello, quelle col centro sotto la sua
+// impronta) dall'anno di costruzione (data mostrata ≥ t della meraviglia), anche
 // negli anni in cui non c'era più: prima la tessera si comporta come le altre.
 // Le schede aperte da un gesto del visitatore prendono il fuoco; quella dell'indirizzo no.
 // La scheda del luogo di una città (la sua tessera, o la tessera del comune che ha il suo nome, dove porta la
 // ricerca) apre con la sua fondazione, se la voce ne dà l'anno.
 // La ricerca trova i comuni, le opere dell'arco e le persone di people.json: un comune apre la scheda del luogo, un'opera
 // chiama choose.wonder, una persona choose.person.
-export function createAsk({ data, wonders, timeline, battles, all, cards, view, canvas, pick, now, missing, lens, loadChunk, log,
+export function createAsk({ data, wonders, spots, wonderTiles, timeline, battles, all, cards, view, canvas, tileAt, pick, now, missing, lens, loadChunk, log,
   claim = () => false, quiet = () => false, choose }) {
   const { board, places, states, index, contested } = data;
   const byQ = new Map(data.battles.map(b => [b.q, b]));
   const wonderById = new Map(wonders.map(w => [w.id, w]));
   const personByQ = new Map(data.people.map(p => [p.q, p]));
-  // Opere per tessera, in ordine di anno.
+  // Opere per tessera, in ordine di anno: ogni opera risponde da tutte le sue tessere (wonderTiles).
   const wondersByHex = new Map();
-  for (const w of wonders) wondersByHex.set(w.hex, [...(wondersByHex.get(w.hex) ?? []), w]);
+  for (const w of wonders) for (const i of wonderTiles.get(w.id)) wondersByHex.set(i, [...(wondersByHex.get(i) ?? []), w]);
   // Le opere della tessera i già costruite alla data mostrata (anche quelle perdute a quella data), in ordine di anno.
   const wondersAt = i => (wondersByHex.get(i) ?? []).filter(w => w.t <= now());
   // La meraviglia id già costruita alla data mostrata, altrimenti null.
@@ -81,7 +85,7 @@ export function createAsk({ data, wonders, timeline, battles, all, cards, view, 
     if (!valid(i)) return [];
     return tileLines(i, { board, places, states, t: now(), owner: owner(i), missing: missing(),
                           battles: battles.atHex(i).length, wonders: wondersAt(i),
-                          contested: lens() === "contese" ? { km: contested.radius, n: contested.count[i] } : null });
+                          contested: lens() === "contese" && i < board.italy ? { km: contested.radius, n: contested.count[i] } : null });
   }
 
   // Scheda della battaglia b, con le altre della stessa tessera da scorrere (una navale sta da sola)
@@ -100,23 +104,17 @@ export function createAsk({ data, wonders, timeline, battles, all, cards, view, 
     return c ? `Oggi nel comune di ${c[0]}${p ? ` (${p[0]})` : ""}` : null;
   }
 
-  // Scheda delle meraviglie list (le opere di una tessera già costruite alla data mostrata, wondersAt), aperta
-  // sull'opera in posizione k.
-  function openWonders(list, k = 0, focus = true) {
-    cards.showWonders(list.map(w => ({ w, place: wonderPlace(w) })), k, focus);
-  }
-
-  // Scheda della meraviglia w, già costruita: la scheda delle opere della sua tessera, aperta su w.
+  // Scheda della meraviglia w, già costruita: le opere del suo gruppo (spots) già costruite alla data mostrata, aperta su w.
   function openWonder(w, focus = true) {
     if (!w) return cards.hide();
-    const list = wondersAt(w.hex);
-    openWonders(list, list.indexOf(w), focus);
+    const { group } = spots.get(w.id), list = wonders.filter(o => spots.get(o.id).group === group && o.t <= now());
+    cards.showWonders(list.map(o => ({ w: o, place: wonderPlace(o) })), list.indexOf(w), focus);
   }
 
-  // Clic su una notizia della meraviglia: la camera va sulla sua tessera e si apre la scheda.
+  // Clic su una notizia della meraviglia: la camera va sul suo modello e si apre la scheda.
   function goToWonder(w) {
     if (!w) return;
-    view.flyTo(w.x, w.z, Math.min(NEWS_KM, view.view().dist));
+    view.flyTo(spots.get(w.id).x, spots.get(w.id).z, Math.min(NEWS_KM, view.view().dist));
     openWonder(w);
   }
 
@@ -124,36 +122,40 @@ export function createAsk({ data, wonders, timeline, battles, all, cards, view, 
   function goToCity(c) {
     if (!c || !valid(c.hex)) return;
     view.flyTo(c.x, c.z, Math.min(NEWS_KM, view.view().dist));
-    openPlace("p", c.hex);
+    openTile(c.hex);
   }
 
   // Clic su una notizia: la camera va sulla battaglia e si apre la scheda.
   function goToBattle(b) {
     if (!b) return;
-    view.flyTo(b.x, b.z, Math.min(NEWS_KM, view.view().dist));
     openBattle(b);
   }
 
   // Clic su una tessera: se ha battaglie, la scheda di quella con la data più vicina a t (con le
-  // altre da scorrere e, in fondo, le meraviglie); altrimenti la scheda delle meraviglie, aperta sulla prima in
+  // altre da scorrere e, in fondo, le meraviglie); altrimenti la scheda della prima meraviglia in
   // ordine di anno, se ce ne sono, o quella del luogo.
   function click(i) {
     if (!valid(i)) return cards.hide();
     const list = battles.atHex(i);
     const wonders = wondersAt(i);
-    if (!list.length) return wonders.length ? openWonders(wonders) : openPlace("p", i);
+    if (!list.length) return wonders.length ? openWonder(wonders[0]) : openTile(i);
     const t = now();
     let at = 0;
     list.forEach((b, k) => { if (Math.abs(b.t - t) < Math.abs(list[at].t - t)) at = k; });
     cards.showBattle(list, at, true, wonders);
   }
 
-  // Scheda del luogo: kind "p" per la tessera id, "c" per il comune id (sulla sua tessera). La
-  // storia copre tutto l'arco: se manca un tratto la scheda scrive «carico la storia…», chiede i
+  // Scheda del luogo al centro della tessera i.
+  const openTile = i => openPlace("t", [board.x[i], board.z[i]]);
+
+  // Tessera del luogo: del punto id = [x, z] (kind "t") o del comune id (kind "c").
+  const placeTile = (kind, id) => (kind === "c" ? places.comuni[id]?.[3] : tileAt(...id));
+
+  // Scheda del luogo, kind e id come in placeTile. La storia copre tutto l'arco: se manca un tratto la scheda scrive «carico la storia…», chiede i
   // tratti mancanti e si completa all'arrivo, se nel frattempo è ancora aperta.
   let opening = 0;
   function openPlace(kind, id, focus = true) {
-    const i = kind === "c" ? places.comuni[id]?.[3] : id;
+    const i = placeTile(kind, id);
     if (!valid(i)) return cards.hide();
     const x = board.x[i], z = board.z[i];
     const head = comuneLine(kind === "c" ? id : board.com[i], places) ?? ABROAD;
@@ -184,7 +186,7 @@ export function createAsk({ data, wonders, timeline, battles, all, cards, view, 
     return true;
   }
 
-  // Scheda dell'indirizzo ({kind, id} di urlstate): h personaggio q, b battaglia q, w meraviglia, p tessera, c comune di
+  // Scheda dell'indirizzo ({kind, id} di urlstate): h personaggio q, b battaglia q, w meraviglia, t punto, c comune di
   // places.json. Vero se si è aperta; una scheda che punta a qualcosa che non c'è si ignora, come la
   // scheda di una meraviglia prima del suo anno.
   function openCard(c) {
@@ -199,8 +201,7 @@ export function createAsk({ data, wonders, timeline, battles, all, cards, view, 
       if (b) openBattle(b, false);
       return !!b;
     }
-    const i = c?.kind === "c" ? places.comuni[c.id]?.[3] : c?.kind === "p" ? c.id : -1;
-    if (!valid(i)) return false;
+    if (!c || !valid(placeTile(c.kind, c.id))) return false;
     openPlace(c.kind, c.id, false);
     return true;
   }
@@ -213,7 +214,7 @@ export function createAsk({ data, wonders, timeline, battles, all, cards, view, 
     openPlace("c", c);
   }
 
-  // Riquadro: tessera sotto il mouse fermo o in movimento senza tasti premuti; nessuno sul mare,
+  // Riquadro: tessera sotto il mouse, fermo o in movimento senza tasti premuti; nessuno sul mare,
   // durante un trascinamento o al tocco. Mentre il mouse è fermo si rifà quando cambia l'anno
   // mostrato, arriva il tratto o cambia la lente, non a ogni passo del tempo.
   let hovered = -1, at = null, shownFor = null;
@@ -238,7 +239,7 @@ export function createAsk({ data, wonders, timeline, battles, all, cards, view, 
 
   let pressed = null;
   canvas.addEventListener("pointerdown", e => {
-    if (e.button === 0) pressed = [e.clientX, e.clientY];
+    if (e.button === 0) pressed = { x: e.clientX, y: e.clientY, touch: e.pointerType === "touch" };
     leave();
   });
   canvas.addEventListener("pointercancel", () => { pressed = null; });
@@ -247,17 +248,18 @@ export function createAsk({ data, wonders, timeline, battles, all, cards, view, 
   // riceverebbe (per esempio una battaglia della scheda del luogo, aperta senza volerlo).
   canvas.addEventListener("click", e => {
     if (e.button !== 0 || !pressed) return;
-    const moved = Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]);
+    const moved = Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y), { touch } = pressed;
     pressed = null;
     if (moved > CLICK_PX || claim()) return;
     // Un segnalino sotto il puntatore apre la sua battaglia; su una tessera con più battaglie,
-    // come il clic sulla tessera, quella con la data più vicina a t.
-    const q = pick.marker(e.clientX, e.clientY);
+    // come il clic sulla tessera, quella con la data più vicina a t. Sulla tessera di un'opera il segnalino va toccato
+    // (con PIN_PX pixel di margine), altrove basta passargli vicino.
+    const i = pick.hex(e.clientX, e.clientY);
+    const q = pick.marker(e.clientX, e.clientY, wondersAt(i).length ? PIN_PX[touch ? "touch" : "mouse"] : null);
     if (q) {
       const b = byQ.get(q);
       return b.hex >= 0 ? click(b.hex) : openBattle(b);
     }
-    const i = pick.hex(e.clientX, e.clientY);
     if (i >= 0) click(i);
   });
   canvas.addEventListener("pointermove", e => {

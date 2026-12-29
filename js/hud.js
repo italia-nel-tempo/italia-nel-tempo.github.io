@@ -259,19 +259,16 @@ export function createHud(root, handlers) {
     for (const input of lensEl.querySelectorAll("input")) input.checked = input.value === name;
   }
 
-  // Legenda del rilievo: classes = [{name, h}] (h = altezza relativa della tessera), covers =
-  // [{name, color}] (coperture e lago, coi colori del terreno).
-  function setRelief(classes, covers) {
-    const list = (rows, make) => {
-      const ul = el("ul");
-      ul.append(...rows.map(r => { const li = el("li"); li.append(make(r), el("span", "label", r.name)); return li; }));
-      return ul;
-    };
-    legend.querySelector(".relief").replaceChildren(
-      el("h3", null, "Classe: altezza della tessera"),
-      list(classes, r => { const s = el("span", "step"); s.style.setProperty("--h", String(r.h)); return s; }),
-      el("h3", null, "Copertura del suolo"),
-      list(covers, r => { const s = el("span", "chip"); s.style.setProperty("--c", r.color); return s; }));
+  // Legenda del rilievo: covers = [{name, color}] (coperture, lago e neve, coi colori del terreno).
+  function setRelief(covers) {
+    const ul = el("ul");
+    ul.append(...covers.map(({ name, color }) => {
+      const li = el("li"), chip = el("span", "chip");
+      chip.style.setProperty("--c", color);
+      li.append(chip, el("span", "label", name));
+      return li;
+    }));
+    legend.querySelector(".relief").replaceChildren(el("h3", null, "Copertura del suolo"), ul);
   }
   soundEl.addEventListener("click", () => handlers.sound());
 
@@ -566,6 +563,35 @@ export function createHud(root, handlers) {
     fit();
   }
 
+  // Riga della fluidità delle scene (?misura).
+  function addFluidity() {
+    const p = document.createElement("p");
+    p.id = "fluidity";
+    p.textContent = "Fluidità: si misura durante lo scontro";
+    root.append(p);
+    return p;
+  }
+
+  // Scena di una battaglia (battle/stage.js), nello stato state: i cartigli delle città si fanno da parte; sul telefono la
+  // scheda di una scena che comincia è una striscia, che un tocco apre e resta aperta; alla fine si apre da sola.
+  function setScene(state) {
+    root.ownerDocument.documentElement.classList.toggle("on-stage", state !== "chiusa" && state !== "ritorno");
+    if (state !== "scontro") root.classList.toggle("scene-strip", state === "volo");
+    root.classList.toggle("scene-end", state === "ferma");
+  }
+  root.querySelector("#card").addEventListener("click", e => {
+    if (!e.target.closest(".close")) root.classList.remove("scene-strip");
+  });
+
+  // Riquadro della finestra che scheda e comandi lasciano a una scena, {left, right, top, bottom} in pixel: sul telefono dritto sopra la
+  // scheda, altrimenti accanto.
+  function clearArea() {
+    const rects = sels => sels.map(s => root.querySelector(s).getBoundingClientRect()).filter(r => r.width && r.height);
+    const column = rects(["#card", "#campaign-bar"]), foot = Math.min(innerHeight, ...rects(["#time"]).map(r => r.top));
+    if (!isPhone() || innerWidth > innerHeight) return { left: 0, right: Math.min(innerWidth, ...column.map(r => r.left)), top: 0, bottom: foot };
+    return { left: 0, right: innerWidth, top: Math.max(0, ...rects(["#clock"]).map(r => r.bottom)), bottom: Math.min(foot, ...column.map(r => r.top)) };
+  }
+
   // Scheda di una battaglia aperta: sul telefono si accorcia e lascia spazio alle figure (style.css).
   function setBattle(on) {
     root.classList.toggle("battle-open", on);
@@ -607,5 +633,5 @@ export function createHud(root, handlers) {
 
   return { setLegend, setHighlight, setLens, setRelief, setTimeline, setMarks, marks: () => line.querySelectorAll(".tl-battle.lit").length,
     setWindow, window: () => win, setTime, setLife, setEra, setBanner, setPlaying, setSpeed,
-    setNews, setQuality, setSound, setInvite, setNotice, setPanel, closePanel, setLocked, setBattle, clearPoint, boxes };
+    setNews, setQuality, setSound, setInvite, setNotice, setPanel, closePanel, setLocked, addFluidity, setScene, clearArea, setBattle, clearPoint, boxes };
 }

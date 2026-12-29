@@ -7,6 +7,7 @@
 // comandate sulla plancia. Nomi di battaglie, guerre, persone, comuni e stati e i testi vengono da fonti esterne: entrano
 // solo come testo, e il link si mostra solo verso la voce di Wikipedia in italiano o l'elemento
 // di Wikidata.
+import { NO_OUTCOME } from "./battle/script.js";
 import { formatDate, yearLabel } from "./time.js";
 import { lostAt } from "./marvels.js";
 import { CATEGORIES, LIFE_COLORS, dateLabel, displayName } from "./people.js";
@@ -234,7 +235,11 @@ export function deltaE(a, b) {
 // sua potenza in states.json; il secondo gruppo, se ha la stessa potenza del primo (guerra civile), è
 // senza potenza. neutral = i due colori neutri, uno per gruppo: senza nessuna potenza ognuno ha il suo;
 // con una potenza sola il gruppo senza potenza prende quello dei due più lontano (ΔE) dal colore della
-// potenza. Senza i due schieramenti i due gruppi sono neutri.
+// potenza. Se di quella potenza si conosce la divisa (b.uniforms), scheda e campo dicono la stessa cosa:
+// contro una divisa chiara l'altro gruppo ha il neutro scuro, contro una scura il chiaro; e se quel neutro
+// si confonde col colore della potenza (l'ardesia dell'Austria), i due gruppi usano i due neutri, il chiaro
+// a chi ha la divisa chiara. Senza i due schieramenti i due gruppi sono neutri.
+const APART = 20;                                          // ΔE sotto cui due colori della scheda si confondono
 export function sideColors(b, states, neutral) {
   const sides = Array.isArray(b?.sides) && b.sides.length === 2 ? b.sides : [];
   const powers = sides.map(s => (Number.isInteger(s?.power) && s.power >= 0 ? s.power : -1));
@@ -246,9 +251,14 @@ export function sideColors(b, states, neutral) {
   });
   if (c0 && c1) return [c0, c1];
   if (!c0 && !c1) return [neutral[0], neutral[1]];
-  const power = c0 ?? c1;
-  const far = deltaE(power, neutral[0]) >= deltaE(power, neutral[1]) ? neutral[0] : neutral[1];
-  return c0 ? [c0, far] : [far, c1];
+  const light = c => lab(c)[0], [pale, dark] = [...neutral].sort((p, q) => light(q) - light(p)), coat = b.uniforms?.[c0 ? 0 : 1]?.coat;
+  let power = c0 ?? c1, other = deltaE(power, neutral[0]) >= deltaE(power, neutral[1]) ? neutral[0] : neutral[1];
+  if (coat) {
+    const bright = light(coat) > (light(pale) + light(dark)) / 2;
+    other = bright ? dark : pale;
+    if (deltaE(power, other) < APART) power = bright ? pale : dark;
+  }
+  return c0 ? [power, other] : [other, power];
 }
 
 // Righe della scheda della battaglia b, nell'ordine in cui si mostrano; quelle senza dato mancano.
@@ -276,12 +286,13 @@ export const PLACE_SOURCES = "Territori: OpenHistoricalMap e tabella dell'autore
 export const FOUNDED_SOURCE = "Data di fondazione: tabella dell'autore dalla voce di Wikipedia in italiano";
 
 // Fonte dell'attribuzione per origine: 1 OpenHistoricalMap, 2 tabella «certa»,
-// 3 tabella «approssimata», 4 continuità.
+// 3 tabella «approssimata», 4 continuità, 5 la riga della tabella che vale per un comune vicino.
 const ORIGINS = {
   1: "fonte: OpenHistoricalMap",
   2: "fonte: tabella dell'autore",
   3: "fonte: tabella dell'autore, attribuzione approssimata",
   4: "stato precedente: la fonte ha un vuoto di meno di un anno",
+  5: "fonte: tabella dell'autore, come il comune vicino",
 };
 
 // «Nome (SIGLA), Regione» del comune c di places.json, null se il comune non c'è.
@@ -374,15 +385,17 @@ function el(tag, className, text) {
 // root = #card (con .close e .body). handlers.place(b) dà la riga del luogo della battaglia b
 // (o null); handlers.wonder(id) apre la meraviglia id da un tasto della riga «Qui sorge anche»; handlers.colors(b) i colori "#rrggbb" dei suoi due gruppi di soldatini; handlers.battle(q) apre la battaglia q scelta fra quelle vicine a un luogo;
 // handlers.goBattle(q) porta tempo, camera e scheda alla battaglia q scelta fra quelle comandate da un personaggio;
+// handlers.scene = la scena della battaglia (battle/stage.js): state() ne dà lo stato, still() è vero se non c'è movimento da
+// rivedere, replay() e leave() sono i tasti «Rivedi» e «Torna alla plancia»; quando lo stato cambia si chiama setScene(stato);
 // handlers.people = l'elenco delle persone (people.json), per il nome mostrato degli omonimi; handlers.person(q) apre la
 // scheda del personaggio q dal tasto di un comandante della scheda della battaglia; handlers.locked() è vero mentre quei
 // tasti non devono esserci (il quiz): i comandanti restano testo, e refresh() ridisegna la scheda della battaglia aperta
 // quando cambia;
-// handlers.change(card, byVisitor) riceve la scheda mostrata a ogni cambiamento: {kind: "b", id} per
+// handlers.change(card, byVisitor, redrawn) riceve la scheda mostrata a ogni cambiamento: {kind: "b", id} per
 // una battaglia, {kind: "w", id} per una meraviglia, {kind: "h", id} per un personaggio (id = q),
-// {kind: "p" | "c", id, x, z, history} per un luogo (history null finché la storia non
+// {kind: "t" | "c", id, x, z, history} per un luogo (id = [x, z] o indice del comune; history null finché la storia non
 // è arrivata), oppure null; byVisitor è vero se l'ha aperta un gesto del visitatore (focus vero, o
-// le pagine della scheda).
+// le pagine della scheda); redrawn se è la scheda di prima ridisegnata da refresh().
 // Una scheda aperta da un gesto del visitatore (focus vero, il predefinito) porta il fuoco sul
 // titolo; una scheda che si ridisegna lo tiene sul titolo se era nella scheda.
 export function createCards(root, handlers) {
@@ -398,16 +411,18 @@ export function createCards(root, handlers) {
     body.replaceChildren(...parts);
     root.hidden = false;
     root.scrollTop = 0;
-    if (!focus && !inside) return;
+    if (focus || inside) focusTitle();
+  }
+  function focusTitle() {
     const title = body.querySelector("h2");
     if (!title) return;
     title.tabIndex = -1;
     title.focus({ preventScroll: true });
   }
 
-  function set(value, byVisitor) {
+  function set(value, byVisitor, redrawn = false) {
     card = value;
-    handlers.change(card, byVisitor);
+    handlers.change(card, byVisitor, redrawn);
   }
 
   // Due colonne «Contendenti», una per schieramento: il segno del colore dei suoi soldatini, i nomi
@@ -452,21 +467,44 @@ export function createCards(root, handlers) {
     return box;
   }
 
-  // «Esito», col testo del riquadro e da dove viene; null se l'esito è vuoto.
+  // «Esito», col testo del riquadro e da dove viene, o la frase che dice che manca.
   function outcomePart(b) {
-    if (typeof b.outcome !== "string" || b.outcome.trim() === "") return null;
-    const box = el("div", "outcome");
-    box.append(el("h3", "row section", "Esito"), el("p", "value", b.outcome), el("p", "note", OUTCOME_SOURCE));
+    const box = el("div", "outcome"), given = typeof b.outcome === "string" && b.outcome.trim() !== "";
+    box.append(el("h3", "row section", "Esito"), el("p", "value", given ? b.outcome : NO_OUTCOME));
+    if (given) box.append(el("p", "note", OUTCOME_SOURCE));
     return box;
   }
 
-  // Tasti «‹ ›» col contatore «2 di 3»; what = «Battaglia» o «Opera» per i nomi dei tasti.
-  function pagerPart(k, n, what, go) {
+  // La scena della battaglia: la riga che dice che cosa è ricostruito, finché è in corso, e i suoi tasti quando è ferma.
+  const FICTION = "Ricostruzione di fantasia: luogo, data, schieramenti ed esito dalla fonte";
+  function scenePart() {
+    const box = el("div", "scene");
+    dressScene(box, handlers.scene.state());
+    return box;
+  }
+  function dressScene(box, state) {
+    const button = (label, act) => { const b = el("button", null, label); b.type = "button"; b.addEventListener("click", act); return b; };
+    const parts = state === "chiusa" ? [] : [el("p", "fiction", FICTION)];
+    if ((state === "ferma" || state === "chiusa") && !handlers.scene.still()) parts.push(button("Rivedi", handlers.scene.replay));
+    if (state === "ferma") parts.push(button("Torna alla plancia", handlers.scene.leave));
+    box.replaceChildren(...parts);
+  }
+  // La scena è passata allo stato state: la scheda della battaglia aggiorna riga e tasti.
+  function setScene(state) {
+    const box = body.querySelector(".scene");
+    if (!box) return;
+    const inside = box.contains(document.activeElement);
+    dressScene(box, state);
+    if (inside) focusTitle();
+  }
+
+  // Tasti «‹ ›» col contatore «2 di 3»; what e where fanno i nomi dei tasti: «Battaglia … sulla tessera», «Opera … fra le vicine».
+  function pagerPart(k, n, what, where, go) {
     const pager = el("div", "pager");
     const prev = el("button", "prev", "‹"), next = el("button", "next", "›");
     prev.type = next.type = "button";
-    prev.setAttribute("aria-label", `${what} precedente sulla tessera`);
-    next.setAttribute("aria-label", `${what} successiva sulla tessera`);
+    prev.setAttribute("aria-label", `${what} precedente ${where}`);
+    next.setAttribute("aria-label", `${what} successiva ${where}`);
     prev.disabled = k === 0;
     next.disabled = k === n - 1;
     prev.addEventListener("click", () => go(-1));
@@ -486,11 +524,11 @@ export function createCards(root, handlers) {
     return row;
   }
 
-  function render(focus) {
+  function render(focus, redrawn = false) {
     const b = list[pos];
     const parts = battleRows(b, handlers.place(b)).map(r => el(TAGS[r.cls] ?? "p", `row ${r.cls}`, r.text));
-    // contendenti ed esito sotto la guerra e il luogo, prima del testo della voce
-    const extra = [sidesPart(b, handlers.colors(b)), outcomePart(b)].filter(Boolean);
+    // scena, contendenti ed esito sotto la guerra e il luogo, prima del testo della voce
+    const extra = [handlers.locked?.() ? null : scenePart(), sidesPart(b, handlers.colors(b)), outcomePart(b)].filter(Boolean);
     const after = parts.findLastIndex(e => ["date", "name", "war", "place"].some(c => e.classList.contains(c)));
     parts.splice(after + 1, 0, ...extra);
     const link = sourceLink(b.url);
@@ -506,9 +544,9 @@ export function createCards(root, handlers) {
       });
       parts.push(row);
     }
-    if (list.length > 1) parts.unshift(pagerPart(pos, list.length, "Battaglia", page));
+    if (list.length > 1) parts.unshift(pagerPart(pos, list.length, "Battaglia", "sulla tessera", page));
     fill(parts, focus);
-    set({ kind: "b", id: b.q }, focus);
+    set({ kind: "b", id: b.q }, focus, redrawn);
   }
 
   function page(d) {
@@ -537,10 +575,10 @@ export function createCards(root, handlers) {
     const { w, place } = items[at];
     const parts = [];
     if (items.length > 1) {
-      parts.push(pagerPart(at, items.length, "Opera", d => showAt(at + d)));
+      parts.push(pagerPart(at, items.length, "Opera", "fra le vicine", d => showAt(at + d)));
       const tabs = el("div", "wonder-tabs");
       tabs.setAttribute("role", "group");
-      tabs.setAttribute("aria-label", "Opere della tessera");
+      tabs.setAttribute("aria-label", "Opere vicine");
       for (const it of items) {
         const btn = el("button", null, it.w.name);
         btn.type = "button";
@@ -589,7 +627,7 @@ export function createCards(root, handlers) {
     renderWonder(true);
   }
 
-  // Scheda della meraviglia: wonders = [{w, place}] in ordine di anno, le opere della tessera già costruite alla data
+  // Scheda della meraviglia: wonders = [{w, place}] in ordine di anno, le opere vicine già costruite alla data
   // mostrata (place = riga del luogo di oggi, o null); si mostra quella in posizione k.
   function showWonders(wonders, k = 0, focus = true) {
     list = [];
@@ -741,10 +779,10 @@ export function createCards(root, handlers) {
   // Ridisegna senza fuoco la scheda della battaglia aperta (i comandanti tornano tasti o testo secondo handlers.locked);
   // le altre schede restano come sono.
   function refresh() {
-    if (card?.kind === "b" && list.length) render(false);
+    if (card?.kind === "b" && list.length) render(false, true);
   }
 
-  return { showBattle, showWonders, showPlace, showPerson, dropWonder, hide, refresh, current: () => card };
+  return { showBattle, showWonders, showPlace, showPerson, dropWonder, hide, refresh, setScene, current: () => card };
 }
 
 // Riquadro della tessera sotto il puntatore: root = #tip. show(lines, x, y) lo mette accanto al

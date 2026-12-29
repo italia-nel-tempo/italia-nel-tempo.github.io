@@ -62,18 +62,17 @@ export function stage(list, speedIndex, max = 3) {
   return { scenes: list.slice(0, n), markersOnly: list.slice(n) };
 }
 
-// Navi per data: ognuna dal suo anno fino al successivo. Non seguono le fogge dei soldatini (style di battles.json):
-// nel Mediterraneo la galea resta in uso ben dentro l'età moderna, e a metà Seicento il galeone cede al vascello.
-export const SHIP_FROM = [["trireme", -Infinity], ["galea", 476], ["galeone", 1600], ["vascello", 1650], ["corazzata", 1850], ["novecento", 1914]];
-const shipAt = t => SHIP_FROM.findLast(([, from]) => t >= from)[0];
-// Mura e macchine d'assedio per epoca; dalla moderna in poi bastioni e cannoni.
-const WALLS_OF = ["antiche", "medievali", "moderne"], ENGINE_OF = ["ariete", "trabucco", "cannone"];
-const era = (list, style) => list[Math.min(list.length - 1, Math.max(0, style))];
+// Navi per data: ognuna dal suo anno fino al successivo. Non seguono le epoche della
+// fanteria: nel Mediterraneo la galea resta in uso ben dentro l'età moderna, e a metà Seicento il galeone cede al vascello.
+export const SHIP_FROM = [["trireme", -Infinity], ["dromone", 476], ["galea", 1000], ["galeone", 1600], ["vascello", 1650], ["corazzata", 1850], ["novecento", 1914]];
+export const shipAt = t => SHIP_FROM.findLast(([, from]) => t >= from)[0];
 
-// Modelli della scena della battaglia b, secondo il tipo (kind) e l'epoca: {soldier} la foggia dei soldatini, per le
-// battaglie di terra e gli assedi; {ship} la nave, per le navali; {walls, engine} mura e macchina, per gli assedi.
-export function cast(b) {
-  if (b.kind === "naval") return { ship: shipAt(b.t) };
-  const soldier = Math.min(4, Math.max(0, b.style));
-  return b.kind === "siege" ? { soldier, walls: era(WALLS_OF, b.style), engine: era(ENGINE_OF, b.style) } : { soldier };
+// Le battaglie con le uniformi dei due schieramenti, uniforms = [riga, riga]: quella di table (uniforms.json) della loro potenza
+// nell'anno della battaglia, o null. Il secondo schieramento della stessa potenza del primo non ce l'ha: si distinguerebbe male.
+export function attire(battles, table) {
+  return battles.map(b => {
+    const power = side => b.sides?.[side]?.power ?? -1, year = Math.floor(b.t);
+    const of = side => (power(side) < 0 || (side && power(1) === power(0)) ? null : table.find(u => u.power === power(side) && year >= u.from && year <= u.to) ?? null);
+    return { ...b, uniforms: [of(0), of(1)] };
+  });
 }

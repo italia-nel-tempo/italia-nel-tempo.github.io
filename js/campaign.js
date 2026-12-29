@@ -6,7 +6,7 @@ import { normalize } from "./search.js";
 import { yearLabel } from "./time.js";
 
 export const LEAD_YEARS = 0.1;   // entrando, il tempo va poco più di un mese prima della prima battaglia
-export const HOLD_MS = 4000;     // con play, la pagina resta 4 secondi su ogni battaglia
+export const HOLD_MS = 2000;     // con play, finita la scena di una battaglia la pagina resta 2 secondi sull'esito
 
 // Passi della campagna: [{q, t, x, z}] nell'ordine di campaign.battles, solo per le battaglie che la
 // pagina mostra (index: q → battaglia di battles.json dentro l'arco).

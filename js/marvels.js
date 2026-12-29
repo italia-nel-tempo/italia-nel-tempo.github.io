@@ -1,6 +1,5 @@
-// Logica pura delle meraviglie, senza three.js: i periodi in cui un'opera non c'era, il posto dei modelli
-// nella loro tessera (un'opera sola o più opere insieme), i tipi con le loro etichette, e il pannello «Meraviglie»
-// (elenco per era, filtro per nome, tipi come interruttori).
+// Logica pura delle meraviglie, senza three.js: i periodi in cui un'opera non c'era, i tipi con le loro
+// etichette, e il pannello «Meraviglie» (elenco per era, filtro per nome, tipi come interruttori).
 import { normalize } from "./search.js";
 import { eraAt, yearLabel } from "./time.js";
 
@@ -10,16 +9,6 @@ export const KINDS = ["tempio", "anfiteatro", "acquedotto", "basilica", "torre",
 export const KIND_LABELS = ["Templi", "Anfiteatri", "Acquedotti", "Basiliche", "Torri", "Castelli", "Palazzi", "Cupole",
   "Ponti", "Strade", "Dighe", "Ferrovie", "Porti", "Gallerie", "Canali"];
 
-// Posti possibili, in km dal centro della tessera, in ordine di preferenza: nord-est, est, nord-ovest,
-// ovest, nord. Mai davanti al centro (verso la camera), dove coprirebbe il segnalino delle battaglie.
-export const SPOTS = [[0.9, -1.35], [1.6, -0.3], [-0.9, -1.35], [-1.6, -0.3], [0, -1.6]];
-export const MIN_SHARED_SCALE = 0.6;   // più opere nella tessera: mai sotto il 60% della grandezza
-export const CENTER_CLEAR = 0.2;       // km: l'impronta di un modello resta così lontana dal centro della tessera
-const CLEAR = 2.5;                     // km: oltre questa distanza un ingombro non conta più
-const HIDDEN_STEP = 0.05;              // quote di modello nascosto più vicine di così valgono uguali
-const HIDDEN_OK = 0.25;                // più opere: quota nascosta dal rilievo che un'opera può avere senza cedere grandezza
-const SCALE_STEP = 0.1;                // più opere: grandezze più vicine di così valgono uguali
-
 // Vero se all'anno t l'opera w non c'era: from ≤ t < to per un periodo di w.lost (to null = per sempre).
 export function lostAt(w, t) {
   return w.lost.some(p => p.from <= t && (p.to === null || t < p.to));
@@ -28,95 +17,6 @@ export function lostAt(w, t) {
 // Vero se l'opera oggi non esiste: l'ultimo periodo di perdita non ha fine.
 export function lostToday(w) {
   return w.lost.length > 0 && w.lost[w.lost.length - 1].to === null;
-}
-
-// Distanza dagli ingombri del punto (x, z), con la distanza in z contata metà, perché vista da sud una cosa
-// dietro l'altra si copre; al massimo CLEAR.
-function clearance(x, z, obstacles) {
-  let d = CLEAR;
-  for (const o of obstacles) d = Math.min(d, Math.hypot(x - o.x, (z - o.z) / 2));
-  return d;
-}
-
-// Quanto il rilievo e gli abitati coprono un modello: hidden(...) = {relief, towns}, quote del modello nascoste alla
-// vista predefinita dal terreno e dalle case delle città (towns 0 se manca); senza hidden, niente.
-const NONE = { relief: 0, towns: 0 };
-const cover = h => ({ relief: h.relief, towns: h.towns ?? 0 });
-
-// Il posto di un'opera sola nella tessera di centro (cx, cz): fra gli SPOTS, quello in cui il rilievo la copre
-// meno (hidden(x, z) = {relief, towns}), poi quello in cui la coprono meno le case, poi quello più lontano dagli
-// ingombri (abitati delle città e meraviglie già messe); a pari merito vince il primo di SPOTS.
-export function spotOf(cx, cz, obstacles, hidden = null) {
-  let best = null, bestKey = null;
-  for (const [ox, oz] of SPOTS) {
-    const x = cx + ox, z = cz + oz, h = hidden ? cover(hidden(x, z)) : NONE;
-    const key = [-step(h.relief), -step(h.towns), clearance(x, z, obstacles)];
-    if (!bestKey || better(key, bestKey)) { best = [x, z]; bestKey = key; }
-  }
-  return best;
-}
-
-const step = h => Math.round(h / HIDDEN_STEP);
-// Chiavi confrontate in ordine: la prima che differisce (oltre un miliardesimo) decide.
-function better(a, b) {
-  for (let k = 0; k < a.length; k++) {
-    if (a[k] > b[k] + 1e-9) return true;
-    if (a[k] < b[k] - 1e-9) return false;
-  }
-  return false;
-}
-
-// Grandezza comune più alta (al massimo 1) a cui le opere di raggio radii, messe negli SPOTS di indice
-// spots, non si toccano fra loro e restano ad almeno CENTER_CLEAR dal centro della tessera.
-function fitScale(radii, spots) {
-  let s = 1;
-  for (let i = 0; i < spots.length; i++) {
-    const [xi, zi] = SPOTS[spots[i]];
-    s = Math.min(s, (Math.hypot(xi, zi) - CENTER_CLEAR) / radii[i]);
-    for (let j = i + 1; j < spots.length; j++) {
-      const [xj, zj] = SPOTS[spots[j]];
-      s = Math.min(s, Math.hypot(xi - xj, zi - zj) / (radii[i] + radii[j]));
-    }
-  }
-  return s;
-}
-
-// Tutte le scelte ordinate di n indici diversi fra 0 e m − 1, nell'ordine delle preferenze.
-function* arrangements(n, m, head = []) {
-  if (head.length === n) { yield head; return; }
-  for (let k = 0; k < m; k++) if (!head.includes(k)) yield* arrangements(n, m, [...head, k]);
-}
-
-// Posti nella tessera di centro (cx, cz) per le opere di raggio radii (in ordine di anno): [{x, z, scale}].
-// Un'opera sola va dove la mette spotOf. Più opere hanno una grandezza comune fra MIN_SHARED_SCALE e 1, con le
-// impronte radius · scale che non si toccano e restano ad almeno CENTER_CLEAR dal centro; fra le combinazioni di
-// SPOTS vince, in quest'ordine (hidden(k, x, z, scale) = {relief, towns} dell'opera k): quella in cui il rilievo
-// copre meno le opere oltre HIDDEN_OK; quella che le lascia più grandi (a passi di SCALE_STEP); quella in cui il
-// rilievo le copre meno; quella in cui le coprono meno le case; quella più lontana dagli ingombri; quella con la
-// grandezza più alta; la prima nell'ordine di SPOTS. Se le opere non ci stanno nemmeno a MIN_SHARED_SCALE, lancia
-// un errore.
-export function layoutTile(cx, cz, radii, obstacles, hidden = null) {
-  if (radii.length === 1) {
-    const [x, z] = spotOf(cx, cz, obstacles, hidden && ((x, z) => hidden(0, x, z, 1)));
-    return [{ x, z, scale: 1 }];
-  }
-  const sum = list => list.reduce((a, b) => a + b, 0);
-  let best = null, bestKey = null;
-  for (const spots of arrangements(radii.length, SPOTS.length)) {
-    const scale = fitScale(radii, spots);
-    if (scale < MIN_SHARED_SCALE - 1e-9) continue;
-    const at = spots.map(k => [cx + SPOTS[k][0], cz + SPOTS[k][1]]);
-    const hs = at.map(([x, z], k) => (hidden ? cover(hidden(k, x, z, scale)) : NONE));
-    const key = [-step(sum(hs.map(h => Math.max(0, h.relief - HIDDEN_OK)))), Math.round(scale / SCALE_STEP),
-      -step(sum(hs.map(h => h.relief))), -step(sum(hs.map(h => h.towns))),
-      Math.min(...at.map(([x, z]) => clearance(x, z, obstacles))), scale];
-    if (!bestKey || better(key, bestKey)) { best = at.map(([x, z]) => ({ x, z, scale })); bestKey = key; }
-  }
-  if (!best) {
-    throw new Error(`le ${radii.length} opere non stanno nella tessera di centro (${cx.toFixed(2)}, ${cz.toFixed(2)}) ` +
-      `nemmeno al ${Math.round(MIN_SHARED_SCALE * 100)}% della grandezza`);
-  }
-  return best;
 }
 
 // Voci raggruppate per era: [{era, from, to, items}] solo per le ere con voci, nell'ordine delle ere; una voce sta

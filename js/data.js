@@ -1,9 +1,18 @@
-// Caricamento dei file pronti: tutto all'avvio e in parallelo, personaggi compresi, tranne i tratti di
+// Caricamento dei file pronti: tutto all'avvio e in parallelo, personaggi e immagini compresi, tranne i tratti di
 // territorio, che arrivano a richiesta con chunk(file) (prefetch(t) li chiede in anticipo), il grafico delle potenze, che arriva
-// alla sua prima apertura con shares(), e le fonti delle righe della tabella dell'autore e i tratti senza «chi», che
-// arrivano al primo quiz con handSources() e overlaps(). La cartella è data/ oppure quella di ?data=, se è un percorso relativo.
+// alla sua prima apertura con shares(), e la tabella delle tessere della 3.3, che arriva con oldTiles() quando si apre un
+// link che ne porta una. La cartella è data/ oppure quella di ?data=, se è un percorso relativo.
+// I dati del quiz stanno per conto loro (quiz-v3/index.js), nella cartella di quizFolder.
+import { attire } from "./battles.js";
+import { CORNERS } from "./hexgrid.js";
+import { inflate, join, undo } from "./packed.js";
+import { decodePng } from "./png.js";
+import { unruns } from "./territories.js";
 
 const DEFAULT = "data/";
+const VERTICES = 7;                          // quote di una tessera d'Italia: il centro e i sei angoli da nord in senso orario
+const HALF = "-1600";                         // nel nome di un'immagine a metà lato
+const MARGIN = [5.7, 34.4, 19.6, 48.8];      // gradi coperti dai due file del margine: ovest, sud, est, nord
 let base = DEFAULT;
 let index = [];              // territories-index.json della cartella caricata
 const early = new Map();     // file → richiesta fatta in anticipo da prefetch, non ancora presa da chunk
@@ -21,26 +30,107 @@ export function dataFolder(search, pageHref) {
   return new URL(folder, pageHref).origin === new URL(pageHref).origin ? folder : DEFAULT;
 }
 
-async function json(file, optional = false) {
-  const res = await fetch(base + file);
+// Cartella dei dati del quiz: quiz-v3/ accanto alla pagina o, con ?data=, dentro la cartella dei dati.
+export const quizFolder = folder => (folder === DEFAULT ? "quiz-v3/" : `${folder}quiz-v3/`);
+
+// Una copia in memoria si usa solo se il server dice che è ancora buona: codice e dati vanno insieme.
+async function get(file, optional = false) {
+  const res = await fetch(base + file, { cache: "no-cache" });
   if (optional && res.status === 404) return null;
   if (!res.ok) throw new Error(`${base}${file}: risposta ${res.status}`);
-  return res.json();
+  return res;
+}
+const json = async (file, optional) => (await get(file, optional))?.json() ?? null;
+const bytes = async file => (await get(file)).arrayBuffer();
+
+// Immagine coi valori lasciati come sono nel file, riga 0 a nord.
+const image = async file =>
+  createImageBitmap(await (await get(file)).blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+
+// Le quote in metri di un PNG scritto da relief.encode, un piano sotto l'altro: {width, height, metres}, riga 0 a nord; con
+// masked = true anche land, la maschera del terzo piano, 255 sulla terra e 0 in acqua.
+export async function readQuotes(bytes, masked = false) {
+  const { width, height: tall, data } = await decodePng(bytes), size = width * tall / (masked ? 3 : 2);
+  const out = { width, height: size / width, metres: Float32Array.from(undo(join(data, 0, size), width)) };
+  return masked ? { ...out, land: data.subarray(2 * size) } : out;
 }
 
-// meta.json (casi delle prove) si chiede solo fuori dalla cartella predefinita, dove non c'è,
-// e può mancare.
-export async function load(folder) {
+// I numeri di board-h.bin, come li vuole expand.
+export async function readHeights(bytes) {
+  const data = await inflate([bytes]);
+  return join(data, 0, data.length / 2);
+}
+
+// La plancia nella forma che la pagina usa, da board.json e dai numeri di board-h.bin (readHeights): x, z, h, cls,
+// cov, lake e com hanno un valore per ognuna delle n celle, prima le italy tessere d'Italia. h è la quota del centro in metri;
+// corners ha le VERTICES quote di ogni tessera d'Italia, una tessera dopo l'altra.
+// I numeri di steps sono, cella per cella, il centro meno quello della cella prima; poi gli angoli distinti delle tessere,
+// nell'ordine in cui si incontrano, meno il centro della tessera che li porta (pipeline/heights.py).
+export function expand(board, steps) {
+  const { cells, cls, cov, lake, com, ...rest } = board, { n, italy, d } = board, row = 1.5 * board.s;
+  const x = new Float64Array(n), z = new Float64Array(n), K = new Int32Array(n), J = new Int32Array(n);
+  let i = 0;
+  for (let c = 0; c < cells.length; c += 3) {
+    const k = cells[c], shift = k % 2 ? d / 2 : 0;
+    for (let j = cells[c + 1], end = j + cells[c + 2]; j < end; j++, i++) { x[i] = j * d + shift; z[i] = k * row; K[i] = k; J[i] = j; }
+  }
+  if (i !== n) throw new Error(`board.json: ${i} celle invece di ${n}`);
+  const h = new Uint16Array(n), corners = new Uint16Array(italy * VERTICES);
+  for (let t = 0, metres = 0; t < n; t++) h[t] = metres += steps[t];
+  // il posto di un angolo nella tavola met è quello del reticolo di passo (d/2, s/2); met = la sua quota più uno, 0 se non si è incontrato
+  let k0 = Infinity, k1 = -Infinity, j0 = Infinity, j1 = -Infinity, next = n;
+  for (let t = 0; t < italy; t++) { k0 = Math.min(k0, K[t]); k1 = Math.max(k1, K[t]); j0 = Math.min(j0, J[t]); j1 = Math.max(j1, J[t]); }
+  const wide = italy ? 2 * (j1 - j0) + 4 : 0, met = new Uint16Array(italy ? wide * (3 * (k1 - k0) + 5) : 0);
+  for (let t = 0; t < italy; t++) {
+    const at = (3 * (K[t] - k0) + 2) * wide + 2 * (J[t] - j0) + (K[t] & 1) + 1;
+    corners[t * VERTICES] = h[t];
+    CORNERS.forEach(([a, b], q) => {
+      const place = at + b * wide + a;
+      met[place] ||= h[t] + steps[next++] + 1;
+      corners[t * VERTICES + 1 + q] = met[place] - 1;
+    });
+  }
+  if (next !== steps.length) throw new Error(`board-h.bin: ${steps.length} quote invece di ${next}`);
+  const values = (name, Type) => {
+    const out = Type.from(unruns(board[name]));
+    if (out.length !== n) throw new Error(`board.json: ${name} ha ${out.length} valori invece di ${n}`);
+    return out;
+  };
+  return { ...rest, x, z, h, cls: values("cls", Uint8Array), cov: values("cov", Uint8Array), lake: values("lake", Uint8Array),
+    com: values("com", Int16Array), corners };
+}
+
+// Riquadro [x0, x1, z0, z1] del margine, in km sulla plancia.
+export function marginBounds({ center: [lon, lat], k: [kx, kz] }) {
+  const [west, south, east, north] = MARGIN;
+  return [(west - lon) * kx, (east - lon) * kx, (lat - north) * kz, (lat - south) * kz];
+}
+
+// Le immagini del riquadro, {suolo, rilievo, terra}, della cartella caricata; half = true quelle a metà lato.
+export async function images(half) {
+  const [suolo, rilievo, terra] = await Promise.all(["suolo", "rilievo", "terra"].map(name => image(`${name}${half ? HALF : ""}.webp`)));
+  return { suolo, rilievo, terra };
+}
+
+// Tutti i file dell'apertura. board è già aperta (expand); textures = {suolo, rilievo, terra: le immagini del riquadro;
+// quote: {width, height, metres, bounds}; margine: lo stesso attorno al riquadro, con land, la terra (255) o l'acqua (0), e
+// color, la sua immagine}. half come in images. battles ha in più le uniformi (battles.attire). meta.json (casi delle prove) si chiede solo fuori dalla cartella predefinita, dove non c'è, e può mancare.
+export async function load(folder, { half = false } = {}) {
   base = folder;
   early.clear();
-  const [board, places, states, ix, battles, eras, cities, contested, wonders, campaigns, people, meta] = await Promise.all([
-    json("board.json"), json("places.json"), json("states.json"), json("territories-index.json"),
-    json("battles.json"), json("eras.json"), json("cities.json"), json("contested.json"), json("wonders.json"),
-    json("campaigns.json"), json("people.json"), folder === DEFAULT ? null : json("meta.json", true),
+  const [packed, raw, places, states, ix, battles, eras, cities, contested, wonders, wonderSpots, campaigns, people, uniforms, meta,
+    box, quote, margin, color] = await Promise.all([
+    json("board.json"), bytes("board-h.bin"), json("places.json"), json("states.json"), json("territories-index.json"),
+    json("battles.json"), json("eras.json"), json("cities.json"), json("contested.json"), json("wonders.json"), json("wonder-spots.json"),
+    json("campaigns.json"), json("people.json"), json("uniforms.json"), folder === DEFAULT ? null : json("meta.json", true),
+    images(half), bytes("quote.png").then(b => readQuotes(b)), bytes("contorno.png").then(b => readQuotes(b, true)),
+    image("contorno.webp"),
   ]);
-  const data = { board, places, states, index: ix, battles, eras, cities, contested, wonders, campaigns, people, meta };
-  index = data.index;
-  return data;
+  const board = expand(packed, await readHeights(raw));
+  index = ix;
+  return { board, places, states, index: ix, battles: attire(battles, uniforms), eras, cities, contested, wonders, wonderSpots, campaigns, people, meta,
+    textures: { ...box, quote: { ...quote, bounds: board.bounds },
+      margine: { ...margin, bounds: marginBounds(board), color } } };
 }
 
 // Tratti da avere intorno alla data t: quello che la contiene (from ≤ t < to; la fine dell'arco sta
@@ -83,10 +173,5 @@ export function chunk(file) {
 // shares.json della cartella caricata (grafico delle potenze).
 export const shares = () => json("shares.json");
 
-// hand-sources.json della cartella caricata (fonti delle domande «chi» sulla tabella dell'autore).
-export const handSources = () => json("hand-sources.json");
-
-// overlaps.json della cartella caricata (tessera, dal, al dove il quiz non pone il «chi»).
-export const overlaps = () => json("overlaps.json");
-
-export const url = file => base + file;
+// tiles-v3.json della cartella caricata (tessere della plancia a 5 km della 3.3, per urlstate.oldTile).
+export const oldTiles = () => json("tiles-v3.json");

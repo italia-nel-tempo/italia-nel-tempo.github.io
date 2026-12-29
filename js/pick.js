@@ -2,7 +2,7 @@
 // sotto il puntatore, punto della finestra di una tessera.
 import * as THREE from "three";
 
-const PLANE_STEP = 0.1;   // passo in altezza dei piani con cui il raggio cerca la tessera colpita
+const RAY_STEP = 0.25, RAY_HALVES = 8;   // km: passo del raggio sopra il suolo, e dimezzamenti per trovare dove lo tocca
 
 // view = createScene, canvas = la tela della plancia, grid = makeGrid, terrain = createTerrain,
 // board = board.json.
@@ -17,24 +17,32 @@ export function createPick({ view, canvas, grid, terrain, board }) {
     return ray.ray;
   }
 
-  // Tessera sotto il punto (cx, cy), -1 sul mare: il raggio scende per piani orizzontali dalla cima
-  // della tessera più alta a quella della più bassa; la prima tessera la cui cima sta sopra il
-  // piano è quella colpita. Solo calcolo, senza interrogare la scena.
-  let topMax = -Infinity, topMin = Infinity;
-  for (let i = 0; i < board.n; i++) {
-    topMax = Math.max(topMax, terrain.top(i));
-    topMin = Math.min(topMin, terrain.top(i));
-  }
-  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
-  function hexUnder(cx, cy) {
-    const r = rayAt(cx, cy);
-    for (let y = topMax; ; y = Math.max(topMin, y - PLANE_STEP)) {
-      plane.constant = -y;
-      if (!r.intersectPlane(plane, hit)) return -1;
-      const i = grid.hexAt(hit.x, hit.z);
-      if (i >= 0 && terrain.top(i) >= y) return i;
-      if (y === topMin) return -1;
+  // Punto del suolo sotto il punto (cx, cy) della finestra, null se il raggio non lo tocca. Il raggio avanza dalla quota
+  // più alta della plancia fino al mare; dove il suolo gli sta sopra l'ha toccato, e il punto si affina a metà a metà.
+  const highest = board.corners.reduce((a, b) => Math.max(a, b), board.h.reduce((a, b) => Math.max(a, b), 0)) / 1000 * board.exag;
+  const hit = new THREE.Vector3();
+  function groundUnder(cx, cy) {
+    const { origin, direction } = rayAt(cx, cy);
+    if (direction.y >= 0) return null;
+    const at = d => hit.copy(direction).multiplyScalar(d).add(origin);
+    const below = d => terrain.surfaceAt(at(d).x, hit.z) >= hit.y;
+    const end = -origin.y / direction.y;
+    let out = Math.max(0, (highest - origin.y) / direction.y), inner = end;
+    for (let d = out; d < end; d += RAY_STEP) {
+      if (below(d)) { inner = d; break; }
+      out = d;
     }
+    for (let k = 0; k < RAY_HALVES; k++) { const mid = (out + inner) / 2; if (below(mid)) inner = mid; else out = mid; }
+    at(inner);
+    return { x: hit.x, z: hit.z };
+  }
+
+  // Cella sotto il punto (cx, cy), -1 sul mare. Una briciola di terra senza cella vale la cella più vicina.
+  function hexUnder(cx, cy) {
+    const p = groundUnder(cx, cy);
+    if (!p) return -1;
+    const i = grid.hexAt(p.x, p.z);
+    return i >= 0 || terrain.surfaceAt(p.x, p.z) === 0 ? i : grid.nearest(p.x, p.z, board.d);
   }
 
   // Punto {x, y} della finestra, in pixel, del punto (x, y, z) della scena.
@@ -43,7 +51,7 @@ export function createPick({ view, canvas, grid, terrain, board }) {
     p.set(x, y, z).project(view.camera);
     return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight };
   }
-  // … e della cima della tessera i.
+  // … e del centro della tessera i.
   const screenOf = i => project(board.x[i], terrain.top(i), board.z[i]);
 
   return { rayAt, hexUnder, project, screenOf };

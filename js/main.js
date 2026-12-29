@@ -5,41 +5,47 @@
 // personaggio coi segni della sua vita sulla plancia (lifefx.js) e sulla linea del tempo, vista nell'indirizzo, resa automatica, suono della battaglia scelta, ciclo di
 // disegno e window.app.
 // Con ?capture il ciclo non parte e la pagina avanza solo con app.tick (prove senza scheda grafica).
-import * as THREE from "three";
-import { chunk, dataFolder, handSources, load, overlaps, prefetch as prefetchAround, shares as loadShares, url } from "./data.js";
+import { chunk, dataFolder, images, load, oldTiles, prefetch as prefetchAround, quizFolder, shares as loadShares } from "./data.js";
 import { makeGrid } from "./hexgrid.js";
 import { createScene } from "./scene.js";
-import { createTerrain, SEA_Y, SWATCHES, TILE_H } from "./terrain.js";
+import { createTerrain, SWATCHES } from "./terrain.js";
 import { Timeline, shares } from "./territories.js";
-import { createPolitics, LABEL_Y } from "./politics.js";
+import { createPolitics, housesOf, LABEL_Y } from "./politics.js";
 import { createHud, isPhone } from "./hud.js";
 import { SPEEDS, advance, eraAt, yearLabel } from "./time.js";
 import { BattleIndex, stage } from "./battles.js";
 import { createBattleFx, NEUTRAL } from "./battlefx.js";
-import { CLASSES, COVERS, createCards, placeLine, sideColors, sourceLink } from "./cards.js";
+import { COVERS, createCards, placeLine, sideColors, sourceLink } from "./cards.js";
 import { DEFAULT_LENS, lensName } from "./lenses.js";
 import { createAsk } from "./ask.js";
 import { createPick } from "./pick.js";
-import { decode, encode } from "./urlstate.js";
-import { createQuality } from "./quality.js";
+import { decode, encode, hasDate, oldTile } from "./urlstate.js";
+import { askedLevel, createQuality, halfImages, withoutLevel } from "./quality.js";
 import { createSound } from "./sound.js";
 import { STORE_KEY as CHART_KEY, createChart, initialOpen } from "./chart.js";
+import { groundOf, tilesUnder } from "./placing.js";
+import { createStill } from "./still.js";
 import { createWonders, MEDIUM_KM } from "./wonders.js";
 import { createMarvelPanel } from "./marvels.js";
 import { createPeoplePanel, target } from "./people.js";
 import { CATEGORY_EMBLEMS } from "./emblems.js";
 import { HOLD_MS, createCampaignPanel, neighbor, reached, startTime, steps as campaignSteps, trail } from "./campaign.js";
-import { createQuizPanel, freshRound, judge, linkTo, makeRng, makeRound } from "./quiz.js";
+import { PLACE_KM, createQuizPanel, judge, placeOf } from "./quiz.js";
+import { loadQuiz } from "./quiz-v3/index.js";
+import { freshRound, linkTo, makeRng, makeRound } from "./quiz-v3/questions.js";
 import { createLifeMarks } from "./lifefx.js";
 import { atHome } from "./home.js";
+import { worldOf } from "./battle/site.js";
+import { coastOf } from "./ground.js";
+import { createStage } from "./battle/stage.js";
 
 const capture = new URLSearchParams(location.search).has("capture");
-const LIT = 48;          // un pixel è acceso se un canale supera questo valore (lo sfondo arriva a 34)
+const LIT = 70;          // un pixel è acceso se un canale supera questo valore (lo sfondo arriva a 60)
 const MAX_FRAME_MS = 100;
 const BANNER_MS = 3000;   // il cartiglio della nuova era resta 3 secondi
 const LEAD_S = 8;         // mentre il tempo scorre, si caricano i tratti che servono entro 8 secondi
 const START_SPEED = 1;    // ×4: 2 anni al secondo
-const MAX_SCENES = 3;     // scene complete in corso insieme, al massimo
+const MAX_SCENES = [1, 3, 3];   // scene complete in corso insieme, al massimo, per livello di resa
 const FLASH_FROM = 10;    // anni al secondo: da qui la scena si riduce a lampo e anello
 const NEWS_MAX = 30;
 const CAMPAIGN_KM = 220;  // la camera che segue una campagna si avvicina almeno a questa distanza
@@ -49,9 +55,11 @@ const URL_MS = 300;       // l'indirizzo si aggiorna 300 ms dopo l'ultimo cambia
 const QUIZ_KM = 220;      // dopo una risposta la camera si avvicina al luogo almeno a questa distanza
 // punti occupati dalle figure intorno al punto della battaglia, in pixel: con la scheda aperta devono restare scoperti
 const FIGURES_PX = [[0, 0], [-76, 0], [76, 0], [0, -58], [0, 30]];
-const PERSON_KM = 220;    // una battaglia scelta nella scheda di un personaggio avvicina la camera almeno a tanto
 const SEEN_KEY = "italia-plancia.quiz-viste";   // sessionStorage: chiavi delle domande già poste nella visita
 const NOTICE = "Una parte dei territori non si è caricata: per riprovare cambia la data o avvia il tempo";
+const LOST = "La scheda grafica ha interrotto il disegno: se la plancia non torna, ricarica la pagina";
+const UNDRAWN = "La scheda grafica non riesce a disegnare una parte della plancia: ricarica la pagina o prova un altro browser";
+const NO_ROUND = "Le domande non si sono potute preparare: esci e riprova.";
 const HALTED = "La plancia si è fermata per un errore: ricarica la pagina";
 
 // Un tratto dei territori che non è arrivato (rete, risposta del server, JSON illeggibile) o che è
@@ -62,55 +70,67 @@ class ChunkError extends Error {}
 // Sul telefono la pagina ha la sua disposizione già mentre arrivano i dati.
 document.documentElement.classList.toggle("phone", isPhone());
 
-function hasWebgl2() {
+// Lato massimo in pixel delle immagini che la scheda grafica accetta, 0 senza WebGL 2.
+function textureLimit() {
   try {
-    return !!document.createElement("canvas").getContext("webgl2");
+    const gl = document.createElement("canvas").getContext("webgl2"), limit = gl?.getParameter(gl.MAX_TEXTURE_SIZE) ?? 0;
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return limit;
   } catch {
-    return false;
+    return 0;
   }
 }
 
-async function start(app) {
-  const data = await load(dataFolder(location.search, location.href));
+// maxTexture = textureLimit().
+async function start(app, maxTexture) {
+  const folder = dataFolder(location.search, location.href);
+  let storage = null;
+  try { storage = localStorage; } catch { /* senza memoria le scelte valgono per questa visita */ }
+  // Comando «Qualità»: automatica (dal livello 2, 0 sul telefono) o un livello scelto a mano o dall'indirizzo.
+  const qualityCtl = createQuality({ storage, start: isPhone() ? 0 : 2, asked: askedLevel(location.search), apply: setLevel });
+  const halfAt = level => halfImages(level, maxTexture, navigator.deviceMemory);
+  let quality = qualityCtl.level();
+  let half = halfAt(quality), wanted = half;   // immagini del terreno a metà lato: quelle in uso, e le ultime chieste
+  const data = await load(folder, { half });
   const { board, index, meta, states, cities, eras } = data;
   const grid = makeGrid(board);
   const range = [index[0].from, index[index.length - 1].to];
   const canvas = document.getElementById("board");
-  const view = createScene(canvas, { capture, bounds: board.bounds });
+  const view = createScene(canvas, { bounds: board.bounds, level: quality });
+  const terrain = createTerrain({ board, grid, textures: data.textures, coverage: view.coverage });
+  terrain.setDetail(quality > 0);
+  view.setTerrain(terrain);
   const home = view.view();                            // vista d'apertura senza link: tutta la plancia
-  const mare = await new THREE.TextureLoader().loadAsync(url("mare.png"));
-  mare.flipY = false;
-  mare.colorSpace = THREE.NoColorSpace;
-  const terrain = createTerrain(view.scene, board, grid, mare);
-  const politics = createPolitics(view, grid, board, states, cities, terrain, data.contested,
+  const ground = groundOf(board, grid, terrain.surfaceAt), towns = cities.map(c => ({ ...c, houses: housesOf(ground, c) }));
+  const politics = createPolitics(view, board, states, towns, terrain, data.contested,
     () => [...hud.boxes(), fx.heldBox()].filter(Boolean));
   const battles = new BattleIndex(data.battles.filter(b => b.t >= range[0] && b.t <= range[1]));
   const all = new BattleIndex(data.battles);           // anche quelle fuori dall'arco, per clickBattle
   // Soldatini nei colori delle potenze dei due schieramenti, neutri dove la potenza manca.
   const teams = b => sideColors(b, states, NEUTRAL);
-  const fx = createBattleFx(view.scene, grid, terrain.top, SEA_Y, teams);
+  const fx = createBattleFx(view.scene, grid, terrain.surfaceAt, teams);
   // Colori delle potenze per le prove, per identificativo; nella plancia di prova anche coi nomi
   // che meta.json dà alle potenze dei contendenti (A, B).
   const powerColors = Object.fromEntries(states.powers.map(p => [p.id, p.color.toLowerCase()]));
   for (const [key, id] of Object.entries(meta?.powerKeys ?? {})) powerColors[key] = powerColors[id];
   for (const b of battles.list) fx.addMarker(b);
-  // Meraviglie dell'arco in ordine di anno: il modello sulla tessera e la notizia dal loro anno.
+  // Meraviglie dell'arco in ordine di anno: il modello sulla plancia e la notizia dal loro anno.
   const wonderList = data.wonders.filter(w => w.t >= range[0] && w.t <= range[1]).sort((a, b) => a.t - b.t);
-  // Dall'anno della prima opera della tessera ogni meraviglia ha il suo posto: lì il terreno non ha alture, vette,
-  // alberi né campi, e i cartigli che coprirebbero i modelli stanno sopra di loro (alzati da più tessere, sopra la più
-  // alta); prima di quell'anno la tessera e i cartigli sono com'erano.
-  const lifts = new Map(), raised = new Map();   // tessera -> [{k, y}]; città -> (tessera -> y)
-  const wfx = createWonders(view.scene, grid, terrain.top, wonderList, cities, terrain.relief, (hex, on) => {
-    terrain.setCleared(hex, on);
-    for (const { k, y } of lifts.get(hex) ?? []) {
-      if (!raised.has(k)) raised.set(k, new Map());
-      if (on) raised.get(k).set(hex, y); else raised.get(k).delete(hex);
-      politics.liftLabel(k, Math.max(LABEL_Y, ...raised.get(k).values()));
+  // Dall'anno di un'opera i cartigli che ne coprirebbero il modello stanno sopra di lui (alzati da più opere, sopra la più
+  // alta); prima di quell'anno stanno alla loro quota.
+  const raised = new Map();   // città -> (opera -> quota)
+  // Le forme piene delle opere si costruiscono a camera ferma: mentre si muove si vedrebbe lo scatto.
+  const stillness = createStill({ clock: () => performance.now(),
+    idle: window.requestIdleCallback ? (f, options) => requestIdleCallback(f, options) : f => setTimeout(f, 0) });
+  const wfx = createWonders(view.scene, ground, wonderList, towns, (work, on) => {
+    for (const { town, y } of lifts.filter(l => l.work === work)) {
+      if (!raised.has(town)) raised.set(town, new Map());
+      if (on) raised.get(town).set(work, y); else raised.get(town).delete(work);
+      politics.liftLabel(town, Math.max(LABEL_Y, ...raised.get(town).values()));
     }
-  });
-  const hexOf = new Map(wonderList.map(w => [w.id, w.hex]));
-  for (const s of wfx.spots()) terrain.reserve(hexOf.get(s.id), s.x, s.z, s.r);
-  for (const l of wfx.labelLifts()) lifts.set(l.hex, [...(lifts.get(l.hex) ?? []), l]);
+  }, battles.list, { plan: data.wonderSpots, later: capture ? undefined : stillness.whenStill });
+  const lifts = wfx.labelLifts();
+  const wonderSpots = new Map(wfx.spots().map(s => [s.id, s]));   // il posto dei modelli, per id
   // Città fondate dentro l'arco, in ordine di fondazione: la notizia dal loro anno. Quelle fondate prima
   // dell'arco o senza anno nella voce ci sono dall'inizio, senza notizia.
   const foundedList = cities.filter(c => typeof c.t0 === "number" && c.t0 >= range[0] && c.t0 <= range[1])
@@ -121,11 +141,10 @@ async function start(app) {
   // Personaggi: con la scheda di una persona aperta, i segni di nascita e morte sulla plancia e la fascia della vita
   // sulla linea del tempo; con un'altra scheda, o senza, spariscono. Il tempo che scorre non chiude la scheda.
   const personByQ = new Map(data.people.map(p => [p.q, p]));
-  const lifeMarks = createLifeMarks(view.scene, grid, terrain.top);
+  const lifeMarks = createLifeMarks(view.scene, grid, terrain.surfaceAt);
   let life = null;                   // {from, to} della persona della scheda aperta, o null
-  let storage = null;
-  try { storage = localStorage; } catch { /* senza memoria le scelte valgono per questa visita */ }
   const sound = createSound({ storage });
+  let loud = false, jumped = null;   // lo scontro in scena ha il suo suono; la battaglia che una freccia sta aprendo
   // Con la scheda di una battaglia aperta, il segno sta sul suo punto, qualunque sia la data
   // mostrata; altrimenti è spento. Una battaglia scelta dal visitatore ha anche il suo suono.
   const cards = createCards(document.getElementById("card"), {
@@ -139,7 +158,13 @@ async function start(app) {
     // comandanti restano testo
     person: q => { if (!quiz) ask.openPerson(q); },
     locked: () => !!quiz,
-    change: (c, byVisitor) => {
+    scene: {
+      state: () => fight.state,
+      still: () => calm.matches,
+      replay: () => { const b = byQ.get(card.id); voice(b, true); if (fight.state === "chiusa") stageBattle(b); else fight.replay(); },
+      leave: () => fight.leave(),
+    },
+    change: (c, byVisitor, redrawn) => {
       card = c;
       if (c) setInvite(false);
       // la scheda aperta dal visitatore prende il posto dell'elenco delle campagne, delle meraviglie o dei personaggi;
@@ -149,8 +174,10 @@ async function start(app) {
       fx.setCamera(view.camera, view.view().dist, innerHeight);
       fx.mark(b);
       hud.setBattle(!!b && !quiz);
-      if (b && !quiz && !following() && !inSight(b)) lookAt(b, view.view().dist);
-      if (b && byVisitor) sound.play(b.style);
+      // la scena parte con la scheda, e finisce quando la scheda lascia il posto a un'altra o a nessuna
+      if (!b || quiz) fight.leave();
+      else if (!redrawn && (fight.stats().q !== b.q || fight.state === "ritorno")) { voice(b, byVisitor || b.q === jumped); stageBattle(b); }
+      if (b && !quiz && fight.state === "chiusa" && !following() && !inSight(b)) lookAt(b, view.view().dist);
       const person = c?.kind === "h" ? personByQ.get(c.id) ?? null : null;
       life = person && { from: person.born.t, to: person.died.t };
       hud.setLife(life);
@@ -213,14 +240,13 @@ async function start(app) {
   try { storedChart = storage?.getItem(CHART_KEY) ?? null; } catch { /* nessuna scelta ricordata */ }
   chart.setWindow(hud.window());
   chart.setOpen(initialOpen(storedChart, matchMedia("(pointer: coarse)").matches));
-  // Legenda della lente «Rilievo»: le classi con l'altezza della tessera, le coperture e il lago coi
-  // colori del terreno.
-  hud.setRelief(CLASSES.map((name, k) => ({ name, h: TILE_H[k] })),
-    [...COVERS.map((name, k) => ({ name, color: SWATCHES.cover[k] })), { name: "lago", color: SWATCHES.lake }]);
+  // Legenda della lente «Rilievo»: le coperture, il lago e la neve coi colori del terreno.
+  hud.setRelief([...COVERS.map((name, k) => ({ name, color: SWATCHES.cover[k] })), { name: "lago", color: SWATCHES.lake },
+    { name: "neve", color: SWATCHES.snow }]);
   const timeline = new Timeline(index, board.n);
   const italy = Uint8Array.from(board.com, c => (c >= 0 ? 1 : 0));   // tessere dell'Italia di oggi
 
-  let quality = 2, clockMs = 0, t = range[0], highlight = null;
+  let clockMs = 0, t = range[0], highlight = null;
   let playing = false, speed = START_SPEED, era = null, banner = null, bannerUntil = 0;
   let lens = DEFAULT_LENS;           // lente della plancia (lenses.LENSES); resta mentre il tempo scorre
   let shownT = null;                 // data di cui la plancia mostra la tinta, null se senza tinta
@@ -243,7 +269,11 @@ async function start(app) {
   const waiting = new Map();         // file → richiesta in volo con la tinta all'arrivo (una sola per file)
   const broken = new Set();          // tratti falliti e non ancora arrivati: finché ce n'è, l'avviso resta
   let halted = false;                // il ciclo di disegno si è fermato per un errore: l'avviso resta il suo
-  const notice = text => { if (!halted) hud.setNotice(text); };
+  let lost = false;                  // la scheda grafica ha tolto il disegno alla pagina, e non l'ha ancora ridato
+  let undrawn = false;               // uno shader non compila: qualcosa sulla plancia manca
+  const notice = () => { if (!halted) hud.setNotice(lost ? LOST : undrawn ? UNDRAWN : broken.size ? NOTICE : null); };
+  view.onShaderError(() => { undrawn = true; notice(); });
+  for (const [event, gone] of [["webglcontextlost", true], ["webglcontextrestored", false]]) canvas.addEventListener(event, () => { lost = gone; notice(); hush(); });
   let started = false;               // l'apertura è finita: da qui un salto chiede anche i tratti vicini
   let warmed = false;                // i vicini del tratto d'apertura sono già stati chiesti (primo passo)
   // Un tratto fallito riposa RETRY_MS: nel frattempo né i salti né i passi di un trascinamento né le
@@ -298,12 +328,15 @@ async function start(app) {
       banner = null;
       hud.setBanner(null);
     }
+    fight.update(dtMs / 1000);
     view.update(dtMs);
+    fx.setStaged(fight.state !== "chiusa", fight.presence);
+    stillness.see(view.camera.position, view.controls.target);
     fx.setCamera(view.camera, view.camera.position.distanceTo(view.controls.target), innerHeight);
     fx.update(dtMs);
     lifeMarks.setCamera(view.camera, innerHeight);
+    wfx.setCamera(view.camera, innerHeight, quality);
     wfx.update(dtMs);
-    terrain.update(clockMs / 1000);
     politics.setCameraDistance(view.camera.position.distanceTo(view.controls.target));
     politics.update(dtMs);
     ask.refresh();
@@ -338,13 +371,13 @@ async function start(app) {
       failed.delete(file);
       loading.set(file, chunk(file).then(c => timeline.add(c)).then(() => {
         failedAt.delete(file);
-        if (broken.delete(file) && !broken.size) notice(null);
+        if (broken.delete(file)) notice();
       }, e => {
         loading.delete(file);
         failed.add(file);
         missed(file);
         broken.add(file);
-        notice(NOTICE);
+        notice();
         if (!timeline.has(t) && timeline.fileFor(t) === file) setBlank("missing");
         throw new ChunkError(e?.message ?? String(e), { cause: e });
       }));
@@ -455,8 +488,8 @@ async function start(app) {
 
   // Segnalini e notizie delle battaglie con data ≤ t, modelli e notizie delle meraviglie con anno ≤ t, abitati,
   // cartigli e notizie delle città fondate entro t. Mentre il tempo scorre, le battaglie appena superate hanno
-  // la scena: complete quante ne decide stage, senza superare MAX_SCENES in corso; da FLASH_FROM anni al secondo
-  // solo lampo e anello; le meraviglie e gli abitati delle città appena superate salgono dalla tessera. Un salto
+  // la scena: complete quante ne decide stage, senza superare MAX_SCENES in corso; le altre al livello basso, e tutte da
+  // FLASH_FROM anni al secondo, solo lampo e anello; le meraviglie e gli abitati delle città appena superate salgono dal suolo. Un salto
   // non fa partire scene e toglie quelle in corso; meraviglie e città compaiono senza animazione e senza notizie
   // nuove.
   function showBattles(flowing) {
@@ -464,9 +497,9 @@ async function start(app) {
     if (!flowing) fx.clear();
     else if (k > upTo) {
       const fresh = battles.list.slice(upTo, k);
-      const st = stage(fresh, speed, Math.max(0, MAX_SCENES - fx.active()));
+      const st = stage(fresh, speed, Math.max(0, MAX_SCENES[quality] - fx.active()));
       for (const b of st.scenes) fx.play(b);
-      if (SPEEDS[speed] >= FLASH_FROM) for (const b of st.markersOnly) fx.flash(b);
+      if (SPEEDS[speed] >= FLASH_FROM || !quality) for (const b of st.markersOnly) fx.flash(b);
     }
     const kw = wfx.show(t, flowing);
     if (kw < wondersUpTo) ask.dropUnbuilt();
@@ -481,13 +514,77 @@ async function start(app) {
     hud.setNews(feed(), added);
   }
 
+  // La scena della battaglia della scheda aperta (battle/stage.js). Il tempo che scorre si ferma, salvo quando segue una
+  // campagna: allora aspetta (followStep).
+  const sites = worldOf(board, grid, terrain.reliefAt, (x, z, km) => coastOf(terrain.ground, x, z, km)), calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const fight = createStage({ view, onState: sceneState, world: {
+    scene: view.scene, sites, field: terrain.field, ground: terrain.ground, colors: teams, level: () => (quality ? "alto" : "basso"),
+    free: () => hud.clearArea(), get still() { return calm.matches; }, paused: () => document.hidden || lost,
+    sight: at => terrain.sight(at),
+    clear(area, k) { politics.clear(area, k); wfx.clear(area, k); },
+  } });
+  function sceneState(state) {
+    hud.setScene(state);
+    cards.setScene(state);
+    if (state === "scontro") sing();
+    else if (state === "ferma") sound.fade();
+    else sound.stop();
+    if (following() && playing) campaign.hold = holdForScene();
+  }
+  // Fino a quando (clockMs) il tempo della campagna aspetta la battaglia in scena: finché recita, poi HOLD_MS sull'esito
+  function holdForScene() {
+    if (fight.state === "volo" || fight.state === "scontro") return Infinity;
+    return fight.state === "ferma" ? clockMs + HOLD_MS : 0;
+  }
+  // Mette in scena la battaglia b. Se non ci riesce lo scrive in console, e la scheda resta con la plancia.
+  function stageBattle(b) {
+    if (playing && !following()) setPlaying(false);
+    qualityCtl.nextScene();
+    try { fight.play(b); } catch (e) { log(e); fight.leave(); }
+    if (calm.matches && fight.state === "ferma" && loud) sound.start(b.style, 0, false);
+  }
+  // Il suono accompagna lo scontro della battaglia che il visitatore ha scelto (loud); aperta da un link o dal tempo che passa resta
+  // muta finché non la fa rivedere. voice si chiama dentro il suo tocco, prima di metterla in scena.
+  function voice(b, on) {
+    sound.stop();
+    loud = on;
+    if (on) sound.ready(b.style);
+  }
+  // Con lo scontro a metà, il suono parte da lì.
+  function sing() {
+    const { q, now } = fight.stats();
+    if (loud) sound.start(byQ.get(q).style, now);
+  }
+  // Il suono si sospende con la scena.
+  const hush = () => sound.pause(document.hidden || lost);
+  document.addEventListener("visibilitychange", hush);
+  // La vista della plancia: durante una scena è quella a cui si tornerà, e volare altrove fa tornare lì.
+  const travel = {
+    view: () => fight.home ?? view.view(),
+    flyTo(x, z, dist, options = {}) {
+      if (fight.state === "chiusa") view.flyTo(x, z, dist, options);
+      else fight.leave(view.aim(x, z, dist, { ...options, from: fight.home }), options.now);
+    },
+  };
+
   const pick = createPick({ view, canvas, grid, terrain, board });
+  // Tessera del punto (x, z); se il punto non ne ha una, la più vicina entro PLACE_KM, o −1.
+  function tileAt(x, z) {
+    const i = grid.hexAt(x, z);
+    return i >= 0 ? i : grid.nearest(x, z, PLACE_KM);
+  }
+  // Tessere di ogni opera, per id: quella del suo punto, quella dove poggia il centro del modello, quelle col centro sotto
+  // la sua impronta.
+  const wonderTiles = new Map(wonderList.map(w => {
+    const { outline, x, z } = wonderSpots.get(w.id);
+    return [w.id, new Set([w.hex, tileAt(x, z), ...tilesUnder(grid, outline, x, z)])];
+  }));
   const ask = createAsk({
-    data, wonders: wonderList, timeline, battles, all, cards, view, canvas, now: () => t, missing: () => blank === "missing", lens: () => lens,
+    data, wonders: wonderList, spots: wonderSpots, wonderTiles, timeline, battles, all, cards, view: travel, canvas, tileAt, now: () => t, missing: () => blank === "missing", lens: () => lens,
     loadChunk: loadForCard, log,
-    pick: { hex: pick.hexUnder, marker: (cx, cy) => fx.pickMarker(pick.rayAt(cx, cy)) },
-    claim: quizClick,
-    quiet: () => !!quiz && !quiz.done && !quiz.answered,
+    pick: { hex: pick.hexUnder, marker: (cx, cy, px) => fx.pickMarker(pick.rayAt(cx, cy), px) },
+    claim: () => !!quiz || fight.state !== "chiusa",
+    quiet: () => fight.state !== "chiusa" || (!!quiz && !quiz.done && !quiz.answered),
     choose: { wonder: id => report(chooseWonder(id)), person: q => report(choosePerson(q)) },
   });
 
@@ -517,8 +614,9 @@ async function start(app) {
       failed.clear();
     }
     if (on && t >= range[1]) report(goTo(range[0]));
-    else if (on && following() && campaign.next >= campaign.steps.length) report(goTo(startTime(campaign.steps, range)));
-    if (campaign) campaign.hold = 0;
+    else if (on && following() && campaign.next >= campaign.steps.length && fight.state === "chiusa") report(goTo(startTime(campaign.steps, range)));
+    if (campaign) campaign.hold = holdForScene();
+    if (on && !following()) fight.leave();                 // il tempo riparte, e la plancia torna in vista
     if (on) setInvite(false);
     playing = on;
     hud.setPlaying(on);
@@ -531,26 +629,27 @@ async function start(app) {
   }
 
   // Battaglia successiva (+1) o precedente (-1) nell'arco: il tempo va alla sua data e la sua scheda
-  // si apre, col suo suono (è una scelta del visitatore), senza togliere il fuoco al comando usato.
+  // si apre, col suono del suo scontro (è una scelta del visitatore), senza togliere il fuoco al comando usato.
   // Senza battaglie in quella direzione non succede niente. Il tempo resta in play o in pausa com'era.
   // Dentro una campagna si passa per le sue battaglie, una alla volta anche quando sono dello stesso giorno, e
-  // la camera che segue la campagna va sulla battaglia; col play, il tempo vi resta HOLD_MS come quando ci arriva.
-  // Fuori dalle campagne la camera si muove solo se le figure non si vedono, come per ogni scheda di battaglia.
+  // la camera che segue la campagna torna poi sulla battaglia; col play, il tempo vi resta come quando ci arriva.
   function jumpBattle(dir) {
     const b = campaign
       ? byQ.get(neighbor(campaign.steps, t, dir, card?.kind === "b" ? card.id : null)?.q)
       : dir > 0 ? battles.next(t) : battles.prev(t);
     if (!b) return Promise.resolve();
     const going = setYear(b.t);
+    if (campaign) campaign.hold = playing && campaign.following ? clockMs + HOLD_MS : 0;
+    jumped = b.q;
     ask.openBattle(b, false);
-    sound.play(b.style);
-    if (campaign) { syncCampaign(); campaign.hold = playing && campaign.following ? clockMs + HOLD_MS : 0; }
+    jumped = null;
+    if (campaign) syncCampaign();
     if (following()) flyToBattle(b);
     return going;
   }
 
   // Vero se le figure della battaglia b stanno sullo schermo e nessun pannello le copre.
-  const heightOf = b => (b.hex >= 0 ? terrain.top(b.hex) : SEA_Y);
+  const heightOf = b => (b.hex >= 0 ? terrain.top(b.hex) : 0);
   function inSight(b) {
     const { x, y } = pick.project(b.x, heightOf(b), b.z);
     return FIGURES_PX.every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy) === canvas);
@@ -560,7 +659,7 @@ async function start(app) {
   // lasciano libero (sul telefono, sopra la scheda).
   function lookAt(b, dist) {
     const at = hud.clearPoint(FIGURES_PX);
-    view.flyTo(b.x, b.z, dist, at ? { at: { x: at.x / innerWidth, y: at.y / innerHeight }, y: heightOf(b) } : {});
+    travel.flyTo(b.x, b.z, dist, at ? { at: { x: at.x / innerWidth, y: at.y / innerHeight }, y: heightOf(b) } : {});
   }
 
   const inArc = new Map(battles.list.map(b => [b.q, b]));
@@ -573,15 +672,16 @@ async function start(app) {
   });
 
   // Voce scelta nel pannello delle meraviglie: il tempo all'anno dell'opera, la camera sull'opera a MEDIUM_KM (o
-  // più vicina, se lo è già), la sua scheda (con l'elenco delle opere se la tessera ne ha più d'una) e il pannello
+  // più vicina, se lo è già), la sua scheda (con l'elenco delle opere se ne ha di vicine) e il pannello
   // chiuso; il tempo resta in play o in pausa com'era. Durante il quiz non fa niente.
   function chooseWonder(id) {
     const w = wonderById.get(id);
     if (!w || quiz) return Promise.resolve();
     hud.setPanel(null);
     const going = setYear(w.t);
-    view.flyTo(w.x, w.z, Math.min(MEDIUM_KM, view.view().dist));
-    ask.openW(w.id);
+    const { x, z } = wonderSpots.get(id);
+    travel.flyTo(x, z, Math.min(MEDIUM_KM, travel.view().dist));
+    ask.openW(id);
     return going;
   }
 
@@ -594,20 +694,17 @@ async function start(app) {
     hud.setPanel(null);
     const to = target(p, byQ);
     const going = setYear(to.t);
-    if (to.x != null && to.z != null) view.flyTo(to.x, to.z, Math.min(MEDIUM_KM, view.view().dist));
+    if (to.x != null && to.z != null) travel.flyTo(to.x, to.z, Math.min(MEDIUM_KM, travel.view().dist));
     ask.openPerson(q);
     return going;
   }
 
-  // Battaglia comandata scelta nella scheda di un personaggio: il tempo alla sua data, la camera sul suo punto a
-  // PERSON_KM (o più vicina, se lo è già), la sua scheda col suo suono; il tempo resta in play o in pausa com'era.
+  // Battaglia comandata scelta nella scheda di un personaggio: il tempo alla sua data, la sua scheda col suo suono e la sua scena.
   function goBattle(q) {
     const b = byQ.get(q);
     if (!b || quiz) return Promise.resolve();
     const going = setYear(b.t);
-    const dist = Math.min(PERSON_KM, view.view().dist);
     ask.openBattle(b);
-    lookAt(b, dist);
     if (campaign) syncCampaign();
     return going;
   }
@@ -627,10 +724,11 @@ async function start(app) {
     fx.setTrail(list.map(s => byQ.get(s.q)));
   }
 
-  // Play che segue la campagna: si ferma su ogni battaglia, porta la camera sul suo punto, apre la scheda
-  // e aspetta HOLD_MS; dopo l'ultima il tempo si ferma.
+  // Play che segue la campagna: si ferma su ogni battaglia, apre la scheda e aspetta la fine della scena più HOLD_MS; poi la
+  // camera torna sul suo punto e il tempo riprende. Dopo l'ultima il tempo si ferma.
   function followStep(dtMs) {
     if (clockMs < campaign.hold) return;
+    fight.leave();
     const st = campaign.steps[campaign.next];
     if (!st) { setPlaying(false); return; }
     const next = advance(t, dtMs, speed, range);
@@ -650,12 +748,17 @@ async function start(app) {
     prefetchAhead();
   }
 
-  const flyToBattle = b => lookAt(b, Math.min(CAMPAIGN_KM, view.view().dist));
+  // La camera sulla battaglia b della campagna; se b è in scena, ci andrà al ritorno.
+  function flyToBattle(b) {
+    const dist = Math.min(CAMPAIGN_KM, travel.view().dist);
+    if (fight.state !== "chiusa" && card?.id === b.q) fight.goHome(view.aim(b.x, b.z, dist, { from: travel.view() }));
+    else lookAt(b, dist);
+  }
 
   function setFollowing(on) {
     if (!campaign) return;
     campaign.following = on;
-    campaign.hold = 0;
+    campaign.hold = holdForScene();
     panel.setFollowing(on);
     if (!on) return;
     syncCampaign();
@@ -663,7 +766,13 @@ async function start(app) {
     if (last) flyToBattle(last);
   }
   // Il visitatore che muove la camera ferma l'inseguimento (i voli della pagina non sono suoi gesti).
-  view.controls.addEventListener("start", () => { if (following()) setFollowing(false); });
+  // Durante la scena di una battaglia chi la muove la prende in mano, e il tempo della campagna si ferma.
+  view.controls.addEventListener("start", () => {
+    fight.touch();
+    if (!following()) return;
+    setFollowing(false);
+    if (fight.state !== "chiusa") setPlaying(false);
+  });
 
   // Entra nella campagna q (un q che non c'è si ignora e restituisce false). Il tempo va poco prima della
   // prima battaglia, salvo keepTime (indirizzo con la data); la linea del tempo si stringe sugli anni della
@@ -698,6 +807,7 @@ async function start(app) {
   function exitCampaign() {
     if (!campaign) return;
     campaign = null;
+    if (fight.state !== "chiusa") setPlaying(false);       // con una scena aperta il tempo resta fermo
     hud.setMarks(null);
     hud.setWindow(...freeWindow);
     hud.setTime(t);
@@ -707,11 +817,11 @@ async function start(app) {
     touchUrl();
   }
 
-  // Quiz: null, oppure {seed, round, index, right, answered, last, done}. Il turno si prepara quando tutti i tratti
-  // e le fonti della tabella dell'autore sono arrivati (round vuoto fino ad allora). Durante il quiz il tempo è fermo,
-  // la linea del tempo e i comandi del tempo non rispondono, la campagna è chiusa; un clic sulla plancia non apre
-  // schede.
-  let quiz = null, quizToken = 0, quizInputs = null;
+  // Quiz: null, oppure {seed, round, index, right, answered, last, done}. Il turno si prepara quando i dati del
+  // quiz e tutti i tratti dei territori della plancia sono arrivati (round vuoto fino ad allora). Durante il quiz il
+  // tempo è fermo, la linea del tempo e i comandi del tempo non rispondono, la campagna è chiusa; un clic sulla plancia
+  // non apre schede.
+  let quiz = null, quizToken = 0;
   const quizPanel = createQuizPanel(document.getElementById("hud"), {
     answer: reply => answerQuiz(reply),
     next: () => nextQuiz(),
@@ -728,16 +838,9 @@ async function start(app) {
     seen.add(key);
     try { session?.setItem(SEEN_KEY, JSON.stringify([...seen])); } catch { /* resta in memoria */ }
   }
-  // Dati del quiz: le battaglie dell'arco, le città, i comuni, la linea del tempo con tutti i tratti, i vicini delle
-  // tessere, le fonti della tabella dell'autore e i tratti senza «chi». Una richiesta fallita si riprova all'apertura
-  // successiva.
-  function inputsForQuiz() {
-    quizInputs ??= Promise.all([loadAll(), handSources(), overlaps()]).then(([, hand, doubled]) => ({
-      battles: battles.list, cities, places: data.places, board, states, range, hand, overlaps: doubled,
-      owners: at => timeline.ownersAt(at), neighbors: i => grid.neighbors(i), toLonLat: (x, z) => grid.xzToLl(x, z),
-    }), e => { quizInputs = null; throw e; });
-    return quizInputs;
-  }
+  // Dati del quiz, più i tratti dei territori che la plancia mostra dopo ogni risposta. Una richiesta fallita si riprova
+  // all'apertura successiva.
+  const inputsForQuiz = () => Promise.all([loadQuiz(quizFolder(folder)), loadAll()]).then(([inputs]) => inputs);
 
   // Apre un turno: del seme dato (link q=) o, senza seme (pulsante «Quiz», «Rigioca»), di un seme nuovo il cui turno
   // non ripete domande già poste nella visita.
@@ -757,7 +860,7 @@ async function start(app) {
     } catch (e) {
       if (token !== quizToken) return;
       log(e);
-      quizPanel.message("Le domande non si sono potute preparare: esci e riprova.");
+      quizPanel.message(NO_ROUND);
       return;
     }
     if (token !== quizToken) return;
@@ -779,6 +882,19 @@ async function start(app) {
     ask.refresh();
   }
 
+  // Nome dello stato della tessera i alla data mostrata, null se il tratto non c'è.
+  const stateNames = new Map(states.states.map(s => [s.id, s.name]));
+  const stateNameAt = i => (timeline.has(t) ? stateNames.get(timeline.ownersAt(t).state[i]) : null);
+
+  // Luogo e scheda di una risposta «chi» sulla plancia della pagina: il punto di placeOf; la scheda del comune se la sua
+  // tessera ha lo stato giusto, altrimenti quella del punto.
+  function placeOfAnswer({ reveal, answer }) {
+    const { x, z } = placeOf(reveal, grid, stateNameAt, answer);
+    const { kind, id } = reveal.card;
+    const own = kind === "c" && stateNameAt(data.places.comuni[id]?.[3]) === answer;
+    return { x, z, card: own ? reveal.card : { kind: "t", id: [x, z] } };
+  }
+
   // Risposta alla domanda in corso: esito, tempo e camera sul luogo e sull'anno, scheda con la sua fonte.
   function answerQuiz(reply) {
     if (!quiz?.round.length || quiz.done || quiz.answered) return;
@@ -788,10 +904,9 @@ async function start(app) {
     quiz.last = res;
     if (res.right) quiz.right++;
     report(setYear(q.reveal.t));
-    view.flyTo(q.reveal.x, q.reveal.z, Math.min(QUIZ_KM, view.view().dist));
-    const c = q.reveal.card;
-    if (c.kind === "b") ask.openBattle(byQ.get(c.id), false);
-    else ask.openCard(c);
+    const { x, z, card: c } = q.kind === "chi" ? placeOfAnswer(q) : q.reveal;
+    travel.flyTo(x, z, Math.min(QUIZ_KM, travel.view().dist));
+    ask.openCard(c);
     quizPanel.reveal(q, reply, res);
   }
 
@@ -819,12 +934,9 @@ async function start(app) {
     touchUrl();
   }
 
-  // Clic sulla plancia durante il quiz: mai una scheda.
-  function quizClick() { return !!quiz; }
-
   async function copyQuizLink() {
     if (quiz?.seed == null) return;
-    const link = linkTo(location.href, quiz.seed);
+    const link = linkTo(withoutLevel(location.href), quiz.seed);
     try {
       await navigator.clipboard.writeText(link);
       quizPanel.copied(true);
@@ -848,30 +960,70 @@ async function start(app) {
     hud.setHighlight(power);
   }
 
-  // Livello di resa: si cambia solo se è diverso (ogni cambio ricompila i materiali).
+  // Livello di resa: la tela, e le immagini del terreno, che si cambiano quando sono arrivate.
+  let pictures = Promise.resolve();    // l'ultimo cambio di immagini
   function setLevel(level) {
-    if (level === quality) return;
     quality = level;
     view.setQuality(level);
-    terrain.setDetail(level);
+    terrain.setDetail(level > 0);
+    if (halfAt(level) !== wanted) pictures = changeImages(!wanted);
   }
-  // Comando «Qualità»: automatica (dal livello 2, 0 sul telefono) o un livello scelto a mano.
-  const qualityCtl = createQuality({ storage, start: isPhone() ? 0 : 2, apply: setLevel });
-  setLevel(qualityCtl.level());
+  // Se non arrivano restano quelle di prima, e si richiedono al prossimo cambio di livello.
+  async function changeImages(next) {
+    wanted = next;
+    if (next === half) return;
+    try {
+      const got = await images(next);
+      if (wanted === next && half !== next) {
+        terrain.setImages(got);
+        half = next;
+      } else Object.values(got).forEach(image => image.close());
+    } catch (e) {
+      if (wanted === next) wanted = half;
+      log(e);
+    }
+  }
+  // Con ?misura una riga dice la fluidità delle scene.
+  const fluidity = new URLSearchParams(location.search).has("misura") ? hud.addFluidity() : null;
+  function sceneFrame(ms) {
+    const mid = qualityCtl.sceneFrame(ms);
+    if (mid !== null && fluidity) fluidity.textContent = `Fluidità: ${Math.round(1000 / mid)} fotogrammi al secondo (mediana ${Math.round(mid)} ms), livello ${quality}`;
+  }
   hud.setQuality(qualityCtl.choice());
   function setQuality(choice) {
     qualityCtl.choose(choice);
+    history.replaceState(null, "", withoutLevel(location.href));
     hud.setQuality(qualityCtl.choice());
+    return pictures;
   }
   // Comando «Suono»: acceso o spento, ricordato come la qualità.
   hud.setSound(sound.on());
   function setSound(on) {
     sound.setOn(on);
     hud.setSound(sound.on());
+    if (!on || !loud || fight.state === "chiusa") return;
+    sound.ready(byQ.get(card.id).style);
+    if (fight.state === "scontro") sing();
   }
 
-  // Un indirizzo con la data: una campagna vi si apre a quella data, non all'inizio della campagna.
-  const dated = hash => /(^#|&)t=/.test(hash);
+  // Data della scheda di un indirizzo: quella della battaglia o dell'opera, per un personaggio quella a cui porta la sua voce
+  // nel pannello (people.target); null per un luogo, che non ne ha, o se la scheda non c'è.
+  function dateOfCard(c) {
+    if (c?.kind === "b") return byQ.get(c.id)?.t ?? null;
+    if (c?.kind === "w") return wonderById.get(c.id)?.t ?? null;
+    return c?.kind === "h" && personByQ.has(c.id) ? target(personByQ.get(c.id), byQ).t : null;
+  }
+
+  // Vista di un indirizzo, con keepTime = la data viene dall'indirizzo o, senza, dalla sua scheda: una campagna vi si apre a
+  // quella data, non all'inizio della campagna. Un luogo della 3.3 (s=p:<numero di tessera>) diventa il punto del suo centro
+  // quando arriva la tabella delle tessere; un numero che non c'è, o una tabella che non arriva, lascia la vista senza scheda.
+  async function viewOf(hash, defaults) {
+    const v = decode(hash, range, defaults), dated = hasDate(hash), own = dated ? null : dateOfCard(v.card);
+    if (own !== null) return { ...v, t: own, keepTime: true };
+    if (v.card?.kind !== "p") return { ...v, keepTime: dated };
+    const at = await oldTiles().then(table => oldTile(v.card.id, table), e => { log(e); return null; });
+    return { ...v, card: at && { kind: "t", id: at }, keepTime: dated };
+  }
 
   // Indirizzo: data, camera e scheda si scrivono con replaceState URL_MS dopo l'ultimo cambiamento.
   // replaceState non genera hashchange: la pagina non insegue l'indirizzo che scrive lei.
@@ -880,7 +1032,7 @@ async function start(app) {
     clearTimeout(urlTimer);
     urlTimer = setTimeout(() => {
       const hash = encode({
-        t, cam: view.view(), card, lens, campaign: campaign?.c.q ?? null, quiz: quiz?.seed ?? null,
+        t, cam: travel.view(), card, lens, campaign: campaign?.c.q ?? null, quiz: quiz?.seed ?? null,
       });
       if (hash !== location.hash) history.replaceState(null, "", hash);
       written = location.hash;
@@ -889,17 +1041,20 @@ async function start(app) {
   view.controls.addEventListener("change", touchUrl);
 
   // Un indirizzo diverso incollato nella stessa scheda del browser: la vista diventa la sua, come
-  // all'apertura. Una scheda assente o che non si apre chiude quella aperta.
-  addEventListener("hashchange", () => {
+  // all'apertura. Una scheda assente o che non si apre chiude quella aperta. Se intanto ne arriva un altro, vale quello.
+  let arrivals = 0;
+  addEventListener("hashchange", async () => {
     if (location.hash === written) return;
-    written = location.hash;
-    const v = decode(location.hash, range, { t, cam: view.view(), card: null });
+    const hash = written = location.hash, arrival = ++arrivals;
+    const v = await viewOf(hash, { t, cam: travel.view(), card: null });
+    if (arrival !== arrivals) return;
+    fight.leave(null, true);
     view.setView(v.cam);
     setLens(v.lens);
     report(setYear(v.t));
     if (!(v.card && ask.openCard(v.card))) cards.hide();
     if (v.campaign !== (campaign?.c.q ?? null)) {
-      if (!(v.campaign && enterCampaign(v.campaign, { keepTime: dated(location.hash) }))) exitCampaign();
+      if (!(v.campaign && enterCampaign(v.campaign, { keepTime: v.keepTime }))) exitCampaign();
     }
     if (v.quiz !== (quiz?.seed ?? null)) {
       if (v.quiz) report(startQuiz(v.quiz));
@@ -920,17 +1075,27 @@ async function start(app) {
     return lit / (w * h);
   }
 
-  // Colore medio [r, g, b] dei 5 × 5 pixel attorno al punto (x, y) della finestra, nell'immagine
-  // appena disegnata.
-  function pixel(x, y) {
+  // I width × height pixel attorno al punto (x, y) della finestra (numeri dispari), nell'immagine appena disegnata.
+  function pixels(x, y, width, height) {
     view.render();
     const k = canvas.width / innerWidth, c = document.createElement("canvas");
-    c.width = c.height = 5;
+    c.width = width; c.height = height;
     const ctx = c.getContext("2d", { willReadFrequently: true });
-    ctx.drawImage(canvas, Math.round(x * k) - 2, Math.round(y * k) - 2, 5, 5, 0, 0, 5, 5);
-    const px = ctx.getImageData(0, 0, 5, 5).data, sum = [0, 0, 0];
-    for (let j = 0; j < px.length; j += 4) for (let ch = 0; ch < 3; ch++) sum[ch] += px[j + ch];
-    return sum.map(v => Math.round(v / 25));
+    ctx.drawImage(canvas, Math.round(x * k) - (width - 1) / 2, Math.round(y * k) - (height - 1) / 2, width, height, 0, 0, width, height);
+    const px = ctx.getImageData(0, 0, width, height).data;
+    return Array.from({ length: width * height }, (_, j) => [...px.slice(j * 4, j * 4 + 3)]);
+  }
+
+  // Colore medio [r, g, b] dei 5 × 5 pixel attorno al punto (x, y) della finestra.
+  const pixel = (x, y) => pixels(x, y, 5, 5).reduce((sum, px) => sum.map((v, ch) => v + px[ch]), [0, 0, 0]).map(v => Math.round(v / 25));
+
+  // Chiamate di disegno del solo terreno.
+  function terrainCalls() {
+    const others = view.scene.children.filter(o => o !== terrain.mesh && o.visible);
+    for (const o of others) o.visible = false;
+    view.render();
+    for (const o of others) o.visible = true;
+    return view.stats().calls;
   }
 
   Object.assign(app, {
@@ -938,6 +1103,7 @@ async function start(app) {
       ...meta, t, range, playing, speed, era: era?.name ?? null, banner, quality, cam: view.view(),
       legend, legendFor: shownT, highlight, firstBattleT: battles.list[0]?.t ?? null, window: hud.window(), invite,
       card, life, news: feed().map(e => ({ kind: e.kind, id: e.kind === "b" ? e.item.q : e.kind === "w" ? e.item.id : e.item.name })),
+      scene: fight.stats(),
       markers: fx.stats().markers, scenes: fx.active(), battlesUpToT: battles.first(t, true), mark: fx.marked(),
       sound: sound.state(), powerColors, lens, timelineMarks: hud.marks(),
       campaign: campaign && { q: campaign.c.q, name: campaign.c.name, following: campaign.following },
@@ -967,28 +1133,33 @@ async function start(app) {
     clickBattle: q => ask.openQ(q),
     openPerson: q => !quiz && ask.openPerson(q),   // durante il quiz non fa niente, come chooseWonder
     search: text => ask.search(text),
-    tick(n = 1, stepMs = 16) {
+    tick(n = 1, stepMs = 16, draw = true) {
       for (let k = 0; k < n; k++) step(stepMs);
-      view.render();
+      if (draw) view.render();
     },
+    fight: { replay: fight.replay, leave: fight.leave, skip: fight.skip, still: (at, over) => { fight.still(byQ.get(card.id), at, over); step(0); } },
     flyTo: (x, z, dist, opts) => view.flyTo(x, z, dist, opts),
-    setView: v => view.setView(v),
+    setView: v => { fight.leave(null, true); view.setView(v); },
     hexAt: (x, z) => grid.hexAt(x, z),
     screenOf: i => pick.screenOf(i),
     debug: () => ({
-      ...terrain.counts(), ...view.stats(), ...politics.stats(), litFraction, pixel, battles: fx.stats(), chart: chart.stats(),
+      tiles: board.italy, ...view.stats(), imageSide: terrain.imageSide(), ...politics.stats(), litFraction, pixel, pixels, battles: fx.stats(), chart: chart.stats(),
       wonders: wfx.stats().visible, wonderRise: wfx.stats().rise,
       wonderPx: id => wfx.screenBox(id, view.camera, innerWidth, innerHeight),
       wonderPoints: id => wfx.screenPoints(id, view.camera, innerWidth, innerHeight),
-      sites: terrain.sites(), floating: terrain.floating(), relief: (x, z) => terrain.relief(x, z),
+      eye: view.camera.position.toArray(),                 // dove sta la camera, in km
+      lens: view.camera.projectionMatrix.clone().multiply(view.camera.matrixWorldInverse).elements,     // dai km della plancia alla finestra
+      surface: (x, z) => terrain.surfaceAt(x, z), ownerAt: (x, z) => terrain.tint.ownerAt(x, z), terrainCalls, advance: ms => view.update(ms),
       wonderLost: wfx.lost(), wonderLook: id => wfx.look(id), wonderHide: (id, hidden) => wfx.hide(id, hidden),
-      wonderSpots: wfx.spots(),
+      wonderSpots: wfx.spots(), wonderDetailed: wfx.detailed(),
       // quota visibile del modello; con {towns: false} senza le case delle città (conta solo il rilievo)
       wonderSeen: (id, { towns = true } = {}) =>
         wfx.seen(id, view.renderer, view.scene, view.camera, towns ? [] : [politics.houses]),
       sceneColors: q => (byQ.has(q) ? fx.colorsOf(byQ.get(q)) : null),
       chunks: index.filter((e, c) => timeline.chunks[c] !== null).map(e => e.file),
       feed: samples => qualityCtl.feed(samples),
+      feedScene: samples => samples.forEach(sceneFrame),
+      limits: view.floor(), scene: fight.stats(),
       trail: fx.trail(),
       life: lifeMarks.stats(),
     }),
@@ -1002,18 +1173,18 @@ async function start(app) {
   // All'apertura la vista viene dall'indirizzo; la scheda vi si riapre senza prendere il fuoco. Si
   // chiede solo il tratto della data d'apertura: i vicini al primo passo, gli altri quando servono.
   // Un tratto che non arriva non è un guasto dell'avvio: la plancia si apre con l'avviso. Ogni
-  // altro errore arriva alla pagina di guasto. Senza una data nell'indirizzo la pagina si apre
-  // all'inizio dell'arco, in pausa, con l'invito a premere play.
+  // altro errore arriva alla pagina di guasto. Senza una data nell'indirizzo, né nella
+  // sua scheda, la pagina si apre all'inizio dell'arco, in pausa, con l'invito a premere play.
   const linked = location.hash.length > 1;      // l'indirizzo porta una data, una vista o una scheda
-  const opened = decode(location.hash, range, { t, cam: home, card: null });
+  const opened = await viewOf(location.hash, { t, cam: home, card: null });
   setSpeed(speed);
   setPlaying(false);
   view.setView(opened.cam);
   setLens(opened.lens);
   await setYear(opened.t);
   if (opened.card) ask.openCard(opened.card);
-  if (opened.campaign) enterCampaign(opened.campaign, { keepTime: dated(location.hash) });
-  if (opened.quiz) await startQuiz(opened.quiz);
+  if (opened.campaign) enterCampaign(opened.campaign, { keepTime: opened.keepTime });
+  const asking = opened.quiz ? startQuiz(opened.quiz) : null;    // la plancia si disegna senza aspettare le domande
   setInvite(!linked);
   started = true;
   politics.update(0);
@@ -1023,7 +1194,8 @@ async function start(app) {
     let last = performance.now();
     const loop = now => {
       try {
-        qualityCtl.frame(now - last);
+        if (fight.state === "chiusa") qualityCtl.frame(now - last);
+        else if (fight.state === "scontro") sceneFrame(now - last);
         step(Math.min(MAX_FRAME_MS, now - last));
         last = now;
         view.render();
@@ -1036,7 +1208,20 @@ async function start(app) {
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+    // I modelli dei drappelli si costruiscono adesso, uno per ogni momento libero, dalle battaglie che il tempo incontrerà per prime:
+    // costruiti all'apparire di una battaglia fermerebbero la plancia.
+    const next = battles.first(t), queue = [...battles.list.slice(next), ...battles.list.slice(0, next)];
+    const prepare = () => {
+      while (queue.length && !fx.prepare(queue.shift()));
+      if (queue.length) stillness.whenStill(prepare);
+    };
+    stillness.whenStill(prepare);
   }
+  // Un turno che non si riesce a fare lo dice il pannello del quiz, se è ancora aperto: la plancia resta in vista.
+  await asking?.catch(e => {
+    log(e);
+    if (quiz) quizPanel.message(NO_ROUND);
+  });
 }
 
 // Al posto della plancia, il messaggio id: fuori dall'indirizzo ufficiale, senza WebGL 2 o dopo un guasto all'avvio.
@@ -1046,11 +1231,15 @@ function fallback(id) {
   document.getElementById(id).hidden = false;
 }
 
+const maxTexture = textureLimit();
 if (!atHome(location.hostname)) {
   fallback("elsewhere");
-} else if (hasWebgl2()) {
+} else if (maxTexture) {
+  // Un errore di uno script estraneo può aver già mostrato il messaggio di guasto: qui il programma parte.
+  document.getElementById("start-error").hidden = true;
+  for (const id of ["board", "hud"]) document.getElementById(id).hidden = false;
   const app = {};
-  app.ready = start(app);
+  app.ready = start(app, maxTexture);
   app.ready.catch(e => {
     console.error(e);
     fallback("start-error");
