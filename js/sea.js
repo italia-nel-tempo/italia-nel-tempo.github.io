@@ -9,7 +9,7 @@ import { distanceTo } from "./distance.js";
 import { sampler } from "./sampler.js";
 
 const REACH = 3000;                 // km: mezzo lato del piano
-const CELL = 100, WIDER = 1.6;      // km: lato delle celle del piano nel riquadro della plancia; fuori ognuna è tanto più larga della precedente
+const CELL = 20, WIDER = 1.6;      // km: lato delle celle del piano nel riquadro della plancia; fuori ognuna è tanto più larga della precedente
 const DEEP_M = 4000;                // profondità che satura la trama dei fondali
 const LAND_M = 5000;                // quota che la satura
 const SHORE_KM = 40;                // distanza dalla costa che la satura

@@ -6,7 +6,7 @@
 // Modulo puro: le forme arrivano come triangoli, il suolo come funzione.
 
 export const MODEL_R = 1.4;      // km: massima distanza orizzontale di un modello dal suo centro
-export const SPACING_KM = 2 * MODEL_R;   // distanza minima fra i centri di due opere, o di un'opera e di una città
+export const SPACING_KM = 1.3;   // distanza minima fra i centri di due opere, o di un'opera e di una città (V7.4)
 export const REACH_KM = 6;       // un'opera non si allontana di più dal suo punto
 export const STEEP_KM = 1;       // dislivello disegnato sotto l'impronta oltre il quale l'opera cerca un posto piano
 export const COVERED = 0.2;      // quota del modello che il rilievo può coprire
@@ -212,7 +212,9 @@ export function placeWorks(works, towns, ground, polar, pins = []) {
     const hidden = hiddenShare(surface, shape, x, y, z, polar, !!portals[k]);
     return portals[k] ? hidden > BURIED || hiddenShare(surface, portals[k], x, y, z, polar) > 0 : hidden > COVERED;
   };
-  const pinned = ({ outline }, x, z) => pins.some(p => Math.abs(p.x - x) < SPACING_KM && Math.abs(p.z - z) < SPACING_KM && inside(outline, p.x - x, p.z - z, p.r));
+  // il segnalino è evitato se sta dentro l'impronta: niente guardia sulla distanza dal centro, che per una sagoma lunga
+  // (un ponte) scarterebbe un pin dentro l'impronta ma lontano dal centro
+  const pinned = ({ outline }, x, z) => pins.some(p => inside(outline, p.x - x, p.z - z, p.r));
 
   // Prima chi può restare dov'è, poi gli altri: così nessuno si sposta per chi si è già spostato.
   const waiting = [];

@@ -1,7 +1,7 @@
 // Caricamento dei file pronti: tutto all'avvio e in parallelo, personaggi e immagini compresi, tranne i tratti di
 // territorio, che arrivano a richiesta con chunk(file) (prefetch(t) li chiede in anticipo), il grafico delle potenze, che arriva
 // alla sua prima apertura con shares(), e la tabella delle tessere della 3.3, che arriva con oldTiles() quando si apre un
-// link che ne porta una. La cartella è data/ oppure quella di ?data=, se è un percorso relativo.
+// link che ne porta una. I testi delle schede delle opere arrivano alla prima che si apre, con wonderTexts(). La cartella è data/ oppure quella di ?data=, se è un percorso relativo.
 // Anche i file del quiz arrivano alla sua prima apertura, con quizFiles(). I dati del quiz della 3.3 stanno per conto loro
 // (quiz-v3/index.js), nella cartella di quizFolder.
 import { attire } from "./battles.js";
@@ -16,6 +16,7 @@ const HALF = "-1600";                         // nel nome di un'immagine a metà
 const MARGIN = [5.7, 34.4, 19.6, 48.8];      // gradi coperti dai due file del margine: ovest, sud, est, nord
 let base = DEFAULT;
 let index = [];              // territories-index.json della cartella caricata
+let texts = null;           // wonder-texts.json, chiesto una volta sola
 const early = new Map();     // file → richiesta fatta in anticipo da prefetch, non ancora presa da chunk
 
 // Caratteri ammessi in ?data=: lettere, cifre, «. _ - /», senza «/» in testa. Restano fuori
@@ -33,6 +34,10 @@ export function dataFolder(search, pageHref) {
 
 // Cartella dei dati del quiz della 3.3: quiz-v3/ accanto alla pagina o, con ?data=, dentro la cartella dei dati.
 export const quizFolder = folder => (folder === DEFAULT ? "quiz-v3/" : `${folder}quiz-v3/`);
+
+// Cartella del quiz congelato della versione 6: quiz-v6/ accanto alla pagina o, con ?data=, dentro la cartella dei
+// dati. Vi sta wonders.json con le 57 opere di allora nei soli campi che legge il generatore (questions.js).
+export const quizV6Folder = folder => (folder === DEFAULT ? "quiz-v6/" : `${folder}quiz-v6/`);
 
 // Una copia in memoria si usa solo se il server dice che è ancora buona: codice e dati vanno insieme.
 async function get(file, optional = false) {
@@ -119,6 +124,7 @@ export async function images(half) {
 export async function load(folder, { half = false } = {}) {
   base = folder;
   early.clear();
+  texts = null;
   const [packed, raw, places, states, ix, battles, eras, cities, contested, wonders, wonderSpots, campaigns, people, uniforms, meta,
     box, quote, margin, color] = await Promise.all([
     json("board.json"), bytes("board-h.bin"), json("places.json"), json("states.json"), json("territories-index.json"),
@@ -174,10 +180,22 @@ export function chunk(file) {
 // shares.json della cartella caricata (grafico delle potenze).
 export const shares = () => json("shares.json");
 
+// wonder-texts.json della cartella caricata, {id: testo della scheda}: si chiede alla prima scheda di un'opera, e dopo
+// una richiesta fallita di nuovo alla scheda seguente.
+export const wonderTexts = () => (texts ??= json("wonder-texts.json").catch(e => { texts = null; throw e; }));
+
 // I file che servono solo al quiz: {facts, doubled, hand}.
 export async function quizFiles() {
   const [facts, doubled, hand] = await Promise.all(["quiz-facts.json", "doubled.json", "hand-sources.json"].map(file => json(file)));
   return { facts, doubled, hand };
+}
+
+// Le opere dei link k=1.<seme>: la copia ferma della versione 6, così quei turni restano quelli di allora.
+export async function quizV6Wonders() {
+  const file = `${quizV6Folder(base)}wonders.json`;
+  const res = await fetch(file, { cache: "no-cache" });
+  if (!res.ok) throw new Error(`${file}: risposta ${res.status}`);
+  return res.json();
 }
 
 // tiles-v3.json della cartella caricata (tessere della plancia a 5 km della 3.3, per urlstate.oldTile).

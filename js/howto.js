@@ -291,6 +291,16 @@ function countList(doc, selector, rep, path, names = {}, before = null) {
   }
 }
 
+// Le opere per era: «nome: numero», nell'ordine delle ere.
+function eraCounts(doc, eras) {
+  eras.forEach((e, i) => {
+    const li = el(doc, "li");
+    li.append(slot(doc, `wonders.per_era.${i}.era`, undefined, "span"), " ", slot(doc, `wonders.per_era.${i}.opere`, undefined, "span"));
+    li.firstChild.setAttribute("class", "what");
+    doc.querySelector("#wonder-eras").append(li);
+  });
+}
+
 function verdictRows(doc, rep) {
   const body = doc.querySelector("#verdicts tbody");
   for (const v of Object.keys(rep.verification.per_verdetto)) {
@@ -318,7 +328,7 @@ function referenceRows(doc, rep) {
   });
 }
 
-// Meraviglie: anno, evento di quell'anno, nome, tipo, comune di oggi (con la provincia), link alla voce che dà l'anno, con
+// Meraviglie: anno, evento di quell'anno, nome, tipo, comune di oggi (con la provincia), link alla pagina che dà l'anno, con
 // la lingua se non è l'italiano, perdite con la loro fonte (cella vuota per le opere che esistono) e punto: link alla
 // pagina del punto rappresentativo, o «Wikidata (coordinate della voce)».
 function wonderRows(doc, rep) {
@@ -332,7 +342,7 @@ function wonderRows(doc, rep) {
     cell("th", "Opera", { scope: "row" }).append(slot(doc, `${path}.nome`));
     cell("td", "Tipo").append(slot(doc, `${path}.tipo`));
     cell("td", "Comune").append(slot(doc, `${path}.comune`), " (", slot(doc, `${path}.provincia`), ")");
-    const link = wikiLink(w.fonte);
+    const link = w.lingua ? wikiLink(w.fonte) : measureLink(w.fonte);   // una pagina fuori da Wikipedia porta il nome del sito
     const where = cell("td", "Anno da");
     where.append(el(doc, "a", { href: link.href, rel: "noopener noreferrer" }, link.label));
     if (link.lang === "en") where.append(" ", el(doc, "span", { class: "lang" }, "(Wikipedia in inglese)"));
@@ -674,6 +684,8 @@ export async function start(doc = document, url = "data/report.json", soundsUrl 
     countList(doc, "#discards", rep, "battles.scarti");
     countList(doc, "#ohm-licenses", rep, "ohm.totale.licenze");
     countList(doc, "#wonder-kinds", rep, "wonders.per_tipo", KIND_NAMES);
+    countList(doc, "#wonder-regions", rep, "wonders.per_regione");
+    eraCounts(doc, rep.wonders.per_era);
     countList(doc, "#people-discards", rep, "people.scarti");
     countList(doc, "#people-unmarked-births", rep, "people.senza_segno.nascite");
     countList(doc, "#people-unmarked-deaths", rep, "people.senza_segno.morti");

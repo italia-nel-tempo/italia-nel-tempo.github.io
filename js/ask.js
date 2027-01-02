@@ -4,6 +4,7 @@
 // che arrivano da main (raggio della camera → suolo → tessera; raggio → segnalino; raggio → modello).
 import { makeSearch } from "./search.js";
 import { yearLabel } from "./time.js";
+import { wonderYear } from "./marvels.js";
 import { displayName, lifeSpan } from "./people.js";
 import { ABROAD, NEAR_KM, comuneLine, createSearch, createTip, founding, periodRows, tileLines } from "./cards.js";
 
@@ -14,7 +15,7 @@ const SEARCH_KM = 160;  // la ricerca porta la camera sul comune, almeno a quest
 
 // Voce della ricerca per l'opera w di wonders.json: «<nome> · meraviglia, <anno>», con l'anno come l'etichetta della plancia.
 export function wonderEntry(w) {
-  return { kind: "w", id: w.id, name: w.name, label: `${w.name} · meraviglia, ${yearLabel(w.t)}` };
+  return { kind: "w", id: w.id, name: w.name, label: `${w.name} · meraviglia, ${wonderYear(w)}` };
 }
 
 // Voce della ricerca per la persona p di people.json fra le persone di all: il nome cercato è displayName (gli omonimi con

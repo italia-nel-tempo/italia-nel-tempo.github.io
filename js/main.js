@@ -5,7 +5,7 @@
 // personaggio coi segni della sua vita sulla plancia (lifefx.js) e sulla linea del tempo, vista nell'indirizzo, resa automatica, suono della battaglia scelta, ciclo di
 // disegno e window.app.
 // Con ?capture il ciclo non parte e la pagina avanza solo con app.tick (prove senza scheda grafica).
-import { chunk, dataFolder, images, load, oldTiles, prefetch as prefetchAround, quizFiles, quizFolder, shares as loadShares } from "./data.js";
+import { chunk, dataFolder, images, load, oldTiles, prefetch as prefetchAround, quizFiles, quizFolder, quizV6Wonders, shares as loadShares, wonderTexts } from "./data.js";
 import { makeGrid } from "./hexgrid.js";
 import { createScene } from "./scene.js";
 import { createTerrain, SWATCHES } from "./terrain.js";
@@ -25,7 +25,7 @@ import { createSound } from "./sound.js";
 import { STORE_KEY as CHART_KEY, createChart, initialOpen } from "./chart.js";
 import { groundOf, tilesUnder } from "./placing.js";
 import { createStill } from "./still.js";
-import { createWonders, MEDIUM_KM } from "./wonders.js";
+import { createWonders, MEDIUM_KM, cameraKm } from "./wonders.js";
 import { createMarvelPanel } from "./marvels.js";
 import { createPeoplePanel, target } from "./people.js";
 import { CATEGORY_EMBLEMS } from "./emblems.js";
@@ -115,8 +115,9 @@ async function start(app, maxTexture) {
   const powerColors = Object.fromEntries(states.powers.map(p => [p.id, p.color.toLowerCase()]));
   for (const [key, id] of Object.entries(meta?.powerKeys ?? {})) powerColors[key] = powerColors[id];
   for (const b of battles.list) fx.addMarker(b);
-  // Meraviglie dell'arco in ordine di anno: il modello sulla plancia e la notizia dal loro anno.
-  const wonderList = data.wonders.filter(w => w.t >= range[0] && w.t <= range[1]).sort((a, b) => a.t - b.t);
+  // Meraviglie dell'arco in ordine di anno: il modello sulla plancia e la notizia dal loro anno. Le opere old (nate
+  // prima dell'arco) ci sono dal primo istante, con la loro data vera nella scheda.
+  const wonderList = data.wonders.filter(w => w.old || (w.t >= range[0] && w.t <= range[1])).sort((a, b) => a.t - b.t);
   // Dall'anno di un'opera i cartigli che ne coprirebbero il modello stanno sopra di lui (alzati da più opere, sopra la più
   // alta); prima di quell'anno stanno alla loro quota.
   const raised = new Map();   // città -> (opera -> quota)
@@ -153,6 +154,7 @@ async function start(app, maxTexture) {
     colors: teams,
     battle: q => ask.openQ(q),
     wonder: id => ask.openW(id),
+    wonderText: id => wonderTexts().then(texts => texts[id], e => { log(e); throw e; }),
     goBattle: q => report(goBattle(q)),
     people: data.people,
     // comandante della scheda della battaglia fra i personaggi: la sua scheda, tempo e camera fermi; durante il quiz i
@@ -672,16 +674,16 @@ async function start(app, maxTexture) {
     exit: () => exitCampaign(),
   });
 
-  // Voce scelta nel pannello delle meraviglie: il tempo all'anno dell'opera, la camera sull'opera a MEDIUM_KM (o
-  // più vicina, se lo è già), la sua scheda (con l'elenco delle opere se ne ha di vicine) e il pannello
+  // Voce scelta nel pannello delle meraviglie: il tempo all'anno dell'opera, la camera sull'opera a MEDIUM_KM×scala
+  // (mai sotto 12 km, o più vicina se lo è già), la sua scheda (con l'elenco delle opere se ne ha di vicine) e il pannello
   // chiuso; il tempo resta in play o in pausa com'era. Durante il quiz non fa niente.
   function chooseWonder(id) {
     const w = wonderById.get(id);
     if (!w || quiz) return Promise.resolve();
     hud.setPanel(null);
     const going = setYear(w.t);
-    const { x, z } = wonderSpots.get(id);
-    travel.flyTo(x, z, Math.min(MEDIUM_KM, travel.view().dist));
+    const { x, z, scala } = wonderSpots.get(id);
+    travel.flyTo(x, z, Math.min(cameraKm(scala), travel.view().dist));
     ask.openW(id);
     return going;
   }
@@ -840,10 +842,11 @@ async function start(app, maxTexture) {
     try { session?.setItem(SEEN_KEY, JSON.stringify([...seen])); } catch { /* resta in memoria */ }
   }
   // Ciò da cui nascono le domande, più i tratti dei territori che la plancia mostra dopo ogni risposta: i dati della pagina coi
-  // file del quiz, oppure quelli fermi della 3.3. Una richiesta fallita si riprova all'apertura successiva.
-  let quizData = null;
-  const inputsForQuiz = () => Promise.all([quizFiles(), loadAll()]).then(([files]) => (quizData ??= {
-    ...files, battles: data.battles, cities, places: data.places, board, states, people: data.people, wonders: data.wonders, range,
+  // file del quiz (per un link k=1. con le opere ferme della versione 6), oppure quelli fermi della 3.3. Gli ingressi
+  // restano in memoria per versione; una richiesta fallita si riprova all'apertura successiva.
+  const quizData = {};
+  const inputsForQuiz = version => Promise.all([quizFiles(), version === 1 ? quizV6Wonders() : data.wonders, loadAll()]).then(([files, wonders]) => (quizData[version] ??= {
+    ...files, wonders, battles: data.battles, cities, places: data.places, board, states, people: data.people, range,
     owners: at => timeline.ownersAt(at), neighbors: i => grid.neighbors(i), toLonLat: (x, z) => grid.xzToLl(x, z),
   }));
   const inputsForV3 = () => Promise.all([loadQuiz(quizFolder(folder)), loadAll()]).then(([inputs]) => inputs);
@@ -864,7 +867,7 @@ async function start(app, maxTexture) {
     quizPanel.message("Preparo le domande…");
     let inputs;
     try {
-      inputs = await (old ? inputsForV3() : inputsForQuiz());
+      inputs = await (old ? inputsForV3() : inputsForQuiz(id ? Number(id.split(".")[0]) : QUIZ_VERSION));
     } catch (e) {
       if (token !== quizToken) return;
       log(e);
@@ -1174,10 +1177,11 @@ async function start(app, maxTexture) {
       lens: view.camera.projectionMatrix.clone().multiply(view.camera.matrixWorldInverse).elements,     // dai km della plancia alla finestra
       surface: (x, z) => terrain.surfaceAt(x, z), ownerAt: (x, z) => terrain.tint.ownerAt(x, z), terrainCalls, advance: ms => view.update(ms),
       wonderLost: wfx.lost(), wonderLook: id => wfx.look(id), wonderHide: (id, hidden) => wfx.hide(id, hidden),
-      wonderSpots: wfx.spots(), wonderDetailed: wfx.detailed(),
-      // quota visibile del modello; con {towns: false} senza le case delle città (conta solo il rilievo)
-      wonderSeen: (id, { towns = true } = {}) =>
-        wfx.seen(id, view.renderer, view.scene, view.camera, towns ? [] : [politics.houses]),
+      wonderSpots: wfx.spots(), wonderDetailed: wfx.detailed(), wonderReady: id => wfx.ready(id), wonderLoader: wfx.loaderStats(),
+      // quota visibile del modello; con {towns: false} senza le case delle città, con {battles: false} senza i segni
+      // delle battaglie, con {mates: false} senza le altre opere del suo complesso (conta solo il rilievo)
+      wonderSeen: (id, { towns = true, battles = true, mates = true } = {}) =>
+        wfx.seen(id, view.renderer, view.scene, view.camera, [...(towns ? [] : [politics.houses]), ...(battles ? [] : fx.signs())], !mates),
       sceneColors: q => (byQ.has(q) ? fx.colorsOf(byQ.get(q)) : null),
       chunks: index.filter((e, c) => timeline.chunks[c] !== null).map(e => e.file),
       feed: samples => qualityCtl.feed(samples),

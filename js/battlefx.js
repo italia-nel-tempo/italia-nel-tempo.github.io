@@ -418,6 +418,8 @@ export function createBattleFx(scene, grid, surface, teams = () => NEUTRAL) {
 
   return {
     play, flash, prepare: bands.prepare, addMarker, setMarkersUpTo, pickMarker, active, clear, stats, mark, setStaged, heldBox, setCamera, colorsOf, setTrail,
+    // le mesh dei segni delle battaglie (segnalini e marca scelta): si spengono nelle misure del rilievo
+    signs: () => [pins, markParts.group],
     trail: () => trailParts.stats(),
     marked: () => marked?.q ?? null,
     update(dtMs) {

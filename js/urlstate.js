@@ -1,4 +1,4 @@
-// Vista ↔ indirizzo della pagina: #t=1861.21&c=x,z,dist,az,pol&s=tipo:id&l=lente&g=campagna&k=1.seme
+// Vista ↔ indirizzo della pagina: #t=1861.21&c=x,z,dist,az,pol&s=tipo:id&l=lente&g=campagna&k=2.seme
 // Tipi di scheda: b battaglia (id = q, lettere, cifre e _), w meraviglia (id di wonders.json, minuscole,
 // cifre e -), h personaggio (id = q di people.json, Q seguito da cifre), t luogo (id = [x, z], km della plancia, con due
 // decimali), c comune (id = indice ≥ 0).
@@ -6,12 +6,13 @@
 // ridà il centro con la tabella tiles-v3.json. La pagina non lo scrive.
 // Lente: contese o rilievo; assente (o non valida) = potenze.
 // Campagna: q della guerra (lettere, cifre e _); assente (o non valida) = nessuna.
-// Quiz: k=<versione>.<seme> è un turno di oggi, q=<seme> uno della 3.3; il seme è un intero da 1 a 2^32 − 1. Nella vista quiz è
-// "1.<seme>", il numero del seme per la 3.3, NEW_ROUND per un k= rovinato o di una versione che non c'è (si apre un turno
+// Quiz: k=2.<seme> è un turno di oggi, k=1.<seme> uno della versione 6, q=<seme> uno della 3.3; il seme è un intero da 1
+// a 2^32 − 1. Nella vista quiz è "<versione>.<seme>", il numero del seme per la 3.3, NEW_ROUND per un k= rovinato o di una versione che non c'è (si apre un turno
 // nuovo), null senza quiz o con un q= non valido.
 import { DEFAULT_LENS, lensName } from "./lenses.js";
 
-export const QUIZ_VERSION = 1, NEW_ROUND = "nuovo";
+export const QUIZ_VERSION = 2, NEW_ROUND = "nuovo";
+const QUIZ_VERSIONS = ["1", String(QUIZ_VERSION)];
 
 const NUMBER = /^-?\d+(\.\d+)?$/;
 const FAR_KM = 10000;     // un luogo più lontano di così dal centro della plancia è un indirizzo rovinato
@@ -35,14 +36,14 @@ export function encode(view) {
 // Il pezzo dell'indirizzo che apre il turno quiz della vista.
 export const quizPart = quiz => (typeof quiz === "number" ? `q=${quiz}` : `k=${quiz}`);
 
-// Indirizzo della pagina href con il solo turno: «…#k=1.<seme>».
+// Indirizzo della pagina href con il solo turno: «…#k=2.<seme>».
 export const roundLink = (href, quiz) => `${String(href).split("#")[0]}#${quizPart(quiz)}`;
 
 const seedOf = s => (s != null && /^[1-9]\d{0,9}$/.test(s) && Number(s) < 2 ** 32 ? Number(s) : null);
 function parseQuiz(fields) {
   if (!fields.has("k")) return seedOf(fields.get("q"));
   const [version, seed, ...rest] = String(fields.get("k")).split(".");
-  return version === String(QUIZ_VERSION) && !rest.length && seedOf(seed) ? `${version}.${seed}` : NEW_ROUND;
+  return QUIZ_VERSIONS.includes(version) && !rest.length && seedOf(seed) ? `${version}.${seed}` : NEW_ROUND;
 }
 
 // Un numero scritto con cifre che resta finito: una cifra lunghissima diventa infinita.

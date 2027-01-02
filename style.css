@@ -224,6 +224,9 @@ body::before { content: ""; position: fixed; inset: 0; z-index: 1; pointer-event
 :is(#marvel-kinds, #people-categories) input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 :is(#marvel-kinds, #people-categories) label:has(input:not(:checked)) { border-color: rgba(243, 236, 217, .22);
   color: var(--dim); text-decoration: line-through; }
+#marvel-kinds .all { min-height: 24px; padding: 0 8px; font: inherit; font-size: 12px; color: var(--gold); cursor: pointer;
+  border: 1px solid rgba(243, 236, 217, .22); background: none; white-space: nowrap; flex: none; }
+#marvel-kinds .all:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 #people-categories { flex-wrap: nowrap; }
 #people-categories label { flex: none; width: 30px; min-height: 30px; padding: 0; justify-content: center; }
 #people-categories label:has(input:not(:checked)) .emblem { opacity: .35; filter: grayscale(1); }
@@ -535,6 +538,8 @@ a.panel-toggle { display: inline-flex; align-items: center; color: inherit; text
 .phone .list-panel .hint { display: none; }
 .phone :is(#marvel-kinds, #people-categories) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
 .phone :is(#marvel-kinds, #people-categories) label { min-height: 32px; padding: 0 9px; }
+.phone #marvel-kinds label { flex: none; }
+.phone #marvel-kinds .all { min-height: 32px; position: sticky; left: 0; z-index: 1; background: #07181f; }
 .phone #people-categories { gap: 2px; }
 .phone #people-categories label { width: 32px; min-height: 32px; padding: 0; }
 .phone #campaign-bar { padding: 8px 12px; margin-bottom: 4px; max-height: 22vh; }

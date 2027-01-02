@@ -9,7 +9,7 @@
 // di Wikidata.
 import { NO_OUTCOME } from "./battle/script.js";
 import { formatDate, yearLabel } from "./time.js";
-import { lostAt } from "./marvels.js";
+import { lostAt, wonderYear } from "./marvels.js";
 import { CATEGORIES, LIFE_COLORS, dateLabel, displayName } from "./people.js";
 import { normalize } from "./search.js";
 import { CATEGORY_EMBLEMS } from "./emblems.js";
@@ -326,7 +326,7 @@ export function tileLines(i, { board, places, states, t, owner, missing = false,
   lines.push(`${CLASSES[board.cls[i]]} · ${cover} · ${Math.round(board.h[i])} m`);
   if (battles > 0) lines.push(`Battaglie qui: ${battles}`);
   if (contested) lines.push(`Battaglie entro ${contested.km} km: ${contested.n}`);
-  for (const w of wonders) lines.push(`Meraviglia: ${w.name} (${yearLabel(w.t)})${lostAt(w, t) ? ", non esiste più" : ""}`);
+  for (const w of wonders) lines.push(`Meraviglia: ${w.name} (${wonderYear(w)})${lostAt(w, t) ? ", non esiste più" : ""}`);
   return lines;
 }
 
@@ -568,7 +568,7 @@ export function createCards(root, handlers) {
   }
 
   // Scheda dell'opera items[at].w di wonders.json: anno, nome, luogo di oggi (items[at].place, o null), le righe della
-  // perdita col link alla loro fonte, testo della voce, link alla voce e alla pagina che dà l'anno, fonti (wonderSources,
+  // perdita col link alla loro fonte, testo della voce (handlers.wonderText(id), una promessa), link alla voce e alla pagina che dà l'anno, fonti (wonderSources,
   // col link alla pagina del punto rappresentativo). Con più
   // opere, in cima le frecce col contatore e i nomi di tutte come tasti, quello mostrato con aria-current.
   function renderWonder(focus) {
@@ -589,7 +589,7 @@ export function createCards(root, handlers) {
       }
       parts.push(tabs);
     }
-    parts.push(el("p", "row date", `${yearLabel(w.t)}, ${w.event}`), el("h2", "row name", w.name));
+    parts.push(el("p", "row date", `${wonderYear(w)}, ${w.event}`), el("h2", "row name", w.name));
     if (place) parts.push(el("p", "row place", place));
     for (const r of lossRows(w)) {
       const row = el("p", "row loss");
@@ -604,7 +604,12 @@ export function createCards(root, handlers) {
       }
       parts.push(row);
     }
-    if (typeof w.text === "string" && w.text.trim()) parts.push(el("p", "row text", w.text));
+    // il testo arriva a richiesta: la sua riga aspetta nascosta al suo posto
+    const text = el("p", "row text");
+    text.hidden = true;
+    const write = value => { text.textContent = value; text.hidden = !value; };
+    handlers.wonderText(w.id).then(value => write((value ?? "").trim()), () => write("Il testo di questa scheda non è arrivato: riaprila per riprovare."));
+    parts.push(text);
     for (const link of [sourceLink(w.url), yearSource(w.source)]) if (link) parts.push(linkRow(link.href, link.label));
     const sources = el("p", "row sources");
     for (const piece of wonderSources(w)) {

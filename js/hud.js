@@ -14,6 +14,7 @@
 // lens(nome) per la lente scelta nel selettore, window([t0, t1]) quando la finestra della linea cambia, quiz() per il tasto «Quiz».
 import { formatDate, yearLabel } from "./time.js";
 import { founding, foundingNews } from "./cards.js";
+import { wonderYear } from "./marvels.js";
 import { rampRows } from "./lenses.js";
 import { LIFE_COLORS } from "./people.js";
 
@@ -504,7 +505,7 @@ export function createHud(root, handlers) {
       let name = item.name;
       if (kind === "w") {
         button.dataset.w = item.id;
-        button.append(el("span", "kind", "Meraviglia"), el("time", null, formatDate(item.ymd, "year")));
+        button.append(el("span", "kind", "Meraviglia"), el("time", null, wonderYear(item)));
       } else if (kind === "f") {
         const f = founding(item);
         button.dataset.f = item.name;

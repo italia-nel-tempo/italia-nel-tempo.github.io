@@ -1,4 +1,4 @@
-// Generatore delle domande del quiz della versione 6 (VERSION = 1): dodici domande in tre livelli di quattro, una per
+// Generatore delle domande del quiz (VERSION = 2, coi link k=1. sulle opere di quiz-v6/): dodici domande in tre livelli di quattro, una per
 // famiglia (territori, battaglie, personaggi, meraviglie) in ordine mescolato dal seme. Funzioni pure, senza import:
 // gli ingressi stanno in data (i file pronti della pagina) e il seme decide tutto. Lo stesso seme dà lo stesso turno.
 //
@@ -10,7 +10,7 @@
 //               opera      «Quale di queste opere è di <persona>?»        opere di persone della stessa categoria
 //               comandante «<battaglia>: chi fra questi comandava lo schieramento «<nome>»?»  solo livello difficile
 //               premio     «In che anno <persona> vinse <premio>?»        solo livello difficile
-//   meraviglie  evento     «In che anno: <opera>, <evento>?»              quattro anni
+//   meraviglie  evento     «<opera>: a che anno risale <evento>?»         quattro anni
 //               comune     «<opera>: in quale comune di oggi si trova?»   quattro comuni, mai se il nome dà la risposta
 //
 // I livelli per terzi di notorietà (edizioni di Wikipedia): battaglie e meraviglie divise in terzi per langs; territori
@@ -32,7 +32,7 @@
 // persone (fatto/opera/premio) solo {card: {kind: "h", id: q}}; per le opere della plancia (evento/comune) solo
 // {card: {kind: "w", id}}: anno e punto li trova la pagina.
 
-export const VERSION = 1;
+export const VERSION = 2;
 export const FAMILIES = ["territori", "battaglie", "personaggi", "meraviglie"];
 export const ROUND = 12;
 export const YEAR_GAP = [50, 25, 10];        // anni sbagliati lontani almeno tanto dal giusto, per livello
@@ -107,6 +107,16 @@ export function leaksPlace(workName, ...placeNames) {
   const w = new Set(words(workName));
   return placeNames.some(name => words(name).some(x => x.length >= 4 && w.has(x)));
 }
+
+// Vero se il nome dell'opera contiene per intero quello del comune: parole corte (Forte di San Leo, San Leo) o un pezzo
+// di parola (Abbazia di Montecassino, Cassino).
+function spells(workName, comune) {
+  const name = words(workName).join(" "), place = words(comune).join(" ");
+  return ` ${name} `.includes(` ${place} `) || (place.length >= 5 && name.includes(place));
+}
+
+// Il nome di un'opera senza la precisazione finale tra parentesi: «Palazzo Ducale (Urbino)» → «palazzo ducale».
+const plainName = name => norm(name.replace(/\s*\([^()]*\)\s*$/, ""));
 
 // Vero se il titolo richiama il nome della persona: una parola che comincia con le stesse cinque lettere di una del nome.
 export function namesPerson(title, name) {
@@ -264,6 +274,12 @@ function prep(data) {
   const wRanked = data.wonders.slice().sort((a, b) => (b.langs ?? 0) - (a.langs ?? 0) || (a.id < b.id ? -1 : 1));
   const wonderComuni = new Set(data.wonders.map(w => w.comune));
   const capoluoghi = places.capoluoghi ?? [];
+  const sameName = new Map();                // nome senza precisazione → i comuni delle opere che lo portano
+  for (const w of data.wonders) {
+    const n = plainName(w.name);
+    if (!sameName.has(n)) sameName.set(n, new Set());
+    sameName.get(n).add(w.comune);
+  }
   const wrongComuni = [...new Set([...capoluoghi, ...wonderComuni])];
   p = {
     tiers: thirds(ranked), yearsByName, italy, adj, bordersCache: new Map(), doubled, lo, hi,
@@ -271,7 +287,7 @@ function prep(data) {
     comunePlace, names: new Map(data.states.states.map(s => [s.id, s.name])),
     bigByYear, goodYears, regions: [...new Set(places.province.map(row => row[2]))].sort(), regionOf, near,
     person, mid, worksByPerson, worksByCat, holderTiers, factsAt, factRows, pairs, commandersByBattle, battleSides, prizesByPerson,
-    enabled, wonderTiers: thirds(wRanked), wrongComuni,
+    enabled, wonderTiers: thirds(wRanked), wrongComuni, sameName,
   };
   derived.set(data, p);
   return p;
@@ -533,7 +549,8 @@ function premio(level, data, rng, used) {
   return null;
 }
 
-// Meraviglie di cui le fonti danno una data incerta: non se ne chiede l'anno.
+// Meraviglie di cui le fonti danno una data incerta: non se ne chiede l'anno. VAGUE è per le 57 opere congelate del
+// quiz-v6 (senza il campo circa); per le altre la regola legge il campo circa di wonders.json (V7.3).
 const VAGUE = new Set(["tempio-di-nettuno-a-paestum", "tempio-della-concordia-ad-agrigento", "grotta-di-cocceio", "arena-di-verona", "porto-di-civitavecchia", "pantheon", "ponte-dell-ammiraglio", "castel-del-monte", "torre-di-pisa"]);
 
 const EVENT_ARTICLE = event => (/^[aeiou]/i.test(event) ? "l'" : "la ");
@@ -541,7 +558,7 @@ const EVENT_ARTICLE = event => (/^[aeiou]/i.test(event) ? "l'" : "la ");
 function evento(level, data, rng, used) {
   const p = prep(data);
   for (const w of shuffle(p.wonderTiers[level], rng)) {
-    if (VAGUE.has(w.id) || used.wonders.has(w.id) || used.keys.has(`evento:${w.id}`)) continue;
+    if (VAGUE.has(w.id) || w.circa || used.wonders.has(w.id) || used.keys.has(`evento:${w.id}`)) continue;
     const a = Math.floor(w.t);
     const avoid = new Set([a]);
     for (const l of w.lost ?? []) { avoid.add(Math.floor(l.from)); if (l.to != null) avoid.add(Math.floor(l.to)); }
@@ -560,15 +577,15 @@ function evento(level, data, rng, used) {
 const LONG = new Set(["strada", "ferrovia", "canale", "acquedotto", "galleria", "ponte", "diga"]);
 
 function comune(level, data, rng, used) {
-  const p = prep(data), { places } = data;
+  const p = prep(data), { places } = data;      // mai fra le scelte sbagliate un comune con un'opera dallo stesso nome
   for (const w of shuffle(p.wonderTiers[level], rng)) {
     if (LONG.has(w.kind) || used.wonders.has(w.id) || used.keys.has(`comune:${w.id}`)) continue;
     const c = w.comune, prov = places.comuni[c][2], right = places.comuni[c][0];
     const region = places.province[prov][2], provName = places.province[prov][1];
-    if (leaksPlace(w.name, right, provName, region)) continue;
-    const wrong = new Map();
+    if (leaksPlace(w.name, right, provName, region) || spells(w.name, right)) continue;
+    const wrong = new Map(), twins = p.sameName.get(plainName(w.name));
     for (const cc of shuffle(p.wrongComuni, rng)) {
-      if (cc === c || places.comuni[cc][2] === prov) continue;
+      if (twins.has(cc) || places.comuni[cc][2] === prov) continue;
       const name = places.comuni[cc][0];
       if (leaksPlace(w.name, name, places.province[places.comuni[cc][2]][1], places.province[places.comuni[cc][2]][2])) continue;
       const n = norm(name);
