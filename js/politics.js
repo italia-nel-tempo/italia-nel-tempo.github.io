@@ -19,10 +19,10 @@ const FLASH_MS = 1500, FLASH_PULSES = 3;
 const NO_STATE = "#8a877b";                 // cartiglio di una città senza stato nella fonte
 const NEUTRAL = "#f3ecd9";                  // cartiglio con le lenti «Terre contese» e «Rilievo»
 const CONTESTED_TINT = 1;                   // la scala delle terre contese copre il colore del terreno
-export const LABEL_Y = 2.6;         // km: quota del cartiglio sopra la base della casa centrale
+export const LABEL_Y = 1.9;         // km: quota del cartiglio sopra la base della casa centrale
 export const LABEL_H = 20;          // pixel: altezza del cartiglio
 const LABEL_GAP = 4;                // pixel: distanza minima tra due cartigli
-const HOUSE_SCALE = 1.3;
+const HOUSE_SCALE = 0.65;
 // Le sei case dell'abitato, prima della scala: [x, z, lato, altezza del muro] dal punto della città; il tetto a
 // piramide è alto 0,7 volte il lato.
 const HOUSES = [[0, 0, 0.62, 1.5], [0.75, 0.2, 0.5, 0.6], [-0.7, 0.35, 0.5, 0.55],

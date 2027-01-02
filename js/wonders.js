@@ -27,10 +27,10 @@ import { createLoader } from "./wonders/loader.js";
 
 export const RISE_MS = 1000;
 export const MEDIUM_KM = 80;     // km: camera media, la distanza a cui il pannello porta la camera
-// V7.4: la scala della grandezza della tabella (normale 90%, complesso 80%, densa 50%). Il posto si decide
+// V7.4: la scala della grandezza della tabella (normale 112,5%, complesso 100%, densa 62,5%). Il posto si decide
 // sull'ingombro massimo consentito alla grandezza (cilindro raggio scala×MODEL_R, altezza scala×PIN_H), così
 // un'opera che riceve il modello non fa muovere le altre. Dentro un complesso la scala è una sola, in km per metro. La camera della scheda sta a MEDIUM_KM×scala, mai sotto 12.
-export const GRAND_SCALE = { normale: 0.9, complesso: 0.8, densa: 0.5 };
+export const GRAND_SCALE = { normale: 1.125, complesso: 1, densa: 0.625 };
 export const cameraKm = scala => Math.max(12, MEDIUM_KM * scala);   // scala = quella dell'opera in wonder-spots.json
 export const LOST_GREY = "#8c877d";   // pietra spenta: la tinta delle opere negli anni in cui non c'erano
 export const LOST_ALPHA_BASE = 0.85;  // opacità di un'opera perduta alla base del modello
@@ -304,9 +304,11 @@ export async function planWonders(ground, list, towns = [], battles = [], comple
   }
   for (const w of list) if (!memberOf.has(w.id)) {
     entries.push({ x: w.x, z: w.z, shape: await workShape(w, scala(w)), bridge: w.kind === "ponte",
-      mouth: ready(w) ? models[keyOf(w)].mouth?.map(p => p.map(v => v * scala(w))) : null, ids: [w.id] });   // il portale alla scala della grandezza, come la sagoma
+      mouth: ready(w) ? models[keyOf(w)].mouth?.map(p => p.map(v => v * scala(w))) : null, ids: [w.id], holds: !(ready(w) && NUOVE[keyOf(w)]) });   // holds: la sagoma è quella vera; il portale alla scala della grandezza, come la sagoma
     memberOf.set(w.id, entries.length - 1);
   }
+  // Le opere più note contano di più quando due si contendono un posto: da 1 a 3, secondo le edizioni di Wikipedia.
+  for (const e of entries) e.weight = Math.min(3, Math.max(1, Math.max(...e.ids.map(id => byId.get(id).langs ?? 0)) / 30));
   const order = entries.map((_, k) => k).sort((a, b) => {
     const ea = entries[a], eb = entries[b];
     const ga = ea.ids.length > 1 ? 0 : 1, gb = eb.ids.length > 1 ? 0 : 1;
@@ -352,8 +354,10 @@ export async function planWonders(ground, list, towns = [], battles = [], comple
       return { ...o, x, z, y: high + LIFT, low };
     });
     const behind = o => hiddenShare(ground.surface, o.shape, o.x, o.y, o.z, START_POLAR) > COVERED;
-    if (!mine.some(o => touches(o, homes)) && !at([0, 0]).some(behind)) continue;
-    const free = around.find(d => { const all = at(d); return all.every(o => ground.dry(o.x, o.z) && o.y - LIFT - o.low <= STEEP_KM && !touches(o, others) && !behind(o)); });
+    // i membri stanno scostati dal centro del gruppo: anche loro lontani quanto si deve dalle opere degli altri
+    const tight = o => others.some(b => !homes.includes(b) && Math.hypot(b.x - o.x, b.z - o.z) < SPACING_KM);
+    if (!mine.some(o => touches(o, homes) || tight(o)) && !at([0, 0]).some(behind)) continue;
+    const free = around.find(d => { const all = at(d); return all.every((o, k) => Math.hypot(byId.get(e.ids[k]).x - o.x, byId.get(e.ids[k]).z - o.z) <= REACH_KM && ground.dry(o.x, o.z) && o.y - LIFT - o.low <= STEEP_KM && !touches(o, others) && !tight(o) && !behind(o)); });
     if (!free) throw new Error(`${e.ids[0]}: il gruppo non trova un posto in vista fuori dalle città`);
     at(free).forEach((o, k) => {
       const w = byId.get(e.ids[k]);
@@ -375,14 +379,19 @@ export async function planWonders(ground, list, towns = [], battles = [], comple
       }
       return true;
     };
-    // Chi si ridurrebbe di oltre un quinto resta grande e si sposta del meno possibile, se vicino c'è un posto libero.
+    // Chi si ridurrebbe di oltre un quinto si sposta del meno possibile, a grandezza piena o, se non c'è posto, ridotto fino a un quinto.
     if (!shrink(me.group ? 0 : full.scala * 0.8)) {
-      const at = ([dx, dz]) => {
-        const x = full.x + dx, z = full.z + dz, [low, high] = groundUnder(ground, full.shape.outline, x, z);
-        return { ...full, x, z, y: high + LIFT, low };
+      const at = (one, [dx, dz]) => {
+        const x = full.x + dx, z = full.z + dz, [low, high] = groundUnder(ground, one.shape.outline, x, z);
+        return { ...one, x, z, y: high + LIFT, low };
       };
-      const free = around.map(at).find(o => Math.hypot(w.x - o.x, w.z - o.z) <= REACH_KM && ground.dry(o.x, o.z) && o.y - LIFT - o.low <= STEEP_KM
-        && all.every(b => Math.hypot(b.x - o.x, b.z - o.z) >= SPACING_KM) && !pinned(o) && !touches(o, all));
+      const fits = o => Math.hypot(w.x - o.x, w.z - o.z) <= REACH_KM && ground.dry(o.x, o.z) && o.y - LIFT - o.low <= STEEP_KM
+        && all.every(b => Math.hypot(b.x - o.x, b.z - o.z) >= SPACING_KM) && !pinned(o) && !touches(o, all);
+      let free = null;
+      for (let s = full.scala; !free && s >= full.scala * 0.8; s *= 0.95) {
+        const one = s === full.scala ? full : { ...full, scala: s, shape: trueShape(w, s) };
+        for (const d of around) { const o = at(one, d); if (fits(o)) { free = o; break; } }
+      }
       if (free) {
         Object.assign(me, free);
         Object.assign(works[w.id], { x: me.x, z: me.z, moved: Math.hypot(w.x - me.x, w.z - me.z), why: "vicini" });

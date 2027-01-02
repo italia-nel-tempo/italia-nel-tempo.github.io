@@ -9,6 +9,7 @@ export const MODEL_R = 1.4;      // km: massima distanza orizzontale di un model
 export const SPACING_KM = 1.3;   // distanza minima fra i centri di due opere, o di un'opera e di una città (V7.4)
 export const REACH_KM = 6;       // un'opera non si allontana di più dal suo punto
 export const STEEP_KM = 1;       // dislivello disegnato sotto l'impronta oltre il quale l'opera cerca un posto piano
+export const FAR_KM = 2;        // oltre questa distanza dal suo punto un'opera prova a scambiare il posto con una vicina
 export const COVERED = 0.2;      // quota del modello che il rilievo può coprire
 export const BURIED = 0.3;       // lo stesso per un traforo, contando anche ciò che sta dentro il versante; il portale resta scoperto
 export const SOCLE = 1 / 3;      // altezza dello zoccolo di un traforo, in parti di quella del modello, oltre la quale cerca un posto migliore
@@ -186,7 +187,7 @@ for (let i = -REACH_KM / STEP_KM; i <= REACH_KM / STEP_KM; i++) {
 }
 OFFSETS.sort((a, b) => a[2] - b[2]);
 
-// works = [{x, z, shape, bridge, mouth}], in ordine di precedenza, ma prima i ponti (bridge) che hanno un fiume vicino; mouth = per un
+// works = [{x, z, shape, bridge, mouth, weight}], weight = quanto conta che stia vicina al suo punto (1 se manca), holds = scambiando il posto non lascia il fiume che ha sotto, in ordine di precedenza, ma prima i ponti (bridge) che hanno un fiume vicino; mouth = per un
 // traforo, il contorno convesso della parte che resta fuori dal monte (portale e trincea), altrimenti null;
 // towns = [{x, y, z, shape}], fermi; ground = groundOf(…); polar = inclinazione della camera; pins = [{x, z, r}], i segnalini
 // delle battaglie, fermi, con il raggio della base. Restituisce per ogni opera {x, z, y, low, moved, why, by}: y = quota più
@@ -224,13 +225,60 @@ export function placeWorks(works, towns, ground, polar, pins = []) {
     if (why) waiting.push({ k, why, by: why === "vicini" && other >= 0 ? other : null });
     else placed[k] = { ...spot, moved: 0, why, by: null };
   }
-  for (const { k, why, by } of waiting) {
-    const work = works[k], steep = why === "pendio", tries = [[true, true], [false, true], [true, false], [false, false]];
-    if (work.bridge) tries.sort((a, b) => b[0] - a[0]);                  // un ponte tiene il fiume anche col segnalino
+  const find = (k, steep) => {
+    const tries = [[true, true], [false, true], [true, false], [false, false]];
+    if (works[k].bridge) tries.sort((a, b) => b[0] - a[0]);              // un ponte tiene il fiume anche col segnalino
     let spot = null;
     for (const [onRiver, clear] of tries) if (!spot && (river[k] || !onRiver)) spot = search(k, near[k], steep, onRiver, clear);
+    return spot;
+  };
+  for (const { k, why, by } of waiting) {
+    const work = works[k], spot = find(k, why === "pendio");
     if (!spot) throw new Error(`nessun posto entro ${REACH_KM} km da (${work.x.toFixed(1)}, ${work.z.toFixed(1)})`);
     placed[k] = { ...spot, why, by };
+  }
+  closer();
+
+  // Il primo che arriva prende il posto più vicino, e chi viene dopo può finire lontano: chi sta oltre FAR_KM dal suo punto
+  // libera un'opera che gli sta in mezzo e riprova prima di lei, se la somma dei quadrati delle due distanze, pesata con weight, cala. I
+  // ponti e chi cerca un posto piano restano dove sono, e chi ha il fiume sotto, se è holds, lo tiene.
+  function closer() {
+    const fixed = k => works[k].bridge || works[k].mouth || placed[k].why === "pendio", cost = (k, a, j, b) => (works[k].weight ?? 1) * a.moved ** 2 + (works[j].weight ?? 1) * b.moved ** 2;
+    const stay = k => {
+      const { x, z, shape } = works[k], spot = spotAt(works[k], x, z);
+      return drop(spot) > most(works[k]) || [...placed, ...towns].some(clash(spot)) || covered(spot, k) || pinned(shape, x, z) ? null : { ...spot, moved: 0 };
+    };
+    const wets = (k, spot) => works[k].holds && river[k] && riverUnder(near[k], works[k].shape.outline, spot.x, spot.z);
+    const keeps = (k, was, spot) => spot && (!spot.moved || !wets(k, was) || wets(k, spot)) ? spot : null, swapped = new Set();
+    for (let round = 0; round < 3; round++) {
+      let changed = false;
+      for (const k of order) {
+        if (fixed(k) || placed[k].moved <= FAR_KM) continue;
+        const { x, z } = works[k], mine = placed[k];
+        let best = null;
+        for (const j of order) {
+          const other = placed[j];
+          if (j === k || fixed(j) || Math.hypot(other.x - x, other.z - z) > mine.moved + MODEL_R) continue;
+          placed[k] = placed[j] = null;
+          const a = placed[k] = keeps(k, mine, stay(k) ?? find(k, false)), b = a && keeps(j, other, stay(j) ?? find(j, false));
+          const gain = b ? cost(k, mine, j, other) - cost(k, a, j, b) : 0;
+          if (gain > (best?.gain ?? 0.5)) best = { j, a, b, gain };
+          placed[k] = mine; placed[j] = other;
+        }
+        if (!best) continue;
+        changed = true;
+        const { j, a, b } = best;
+        for (const [i, spot, was] of [[k, a, mine], [j, b, placed[j]]]) {
+          placed[i] = { ...spot, why: spot.moved ? was.why ?? "vicini" : null, by: null };
+          swapped.add(i);
+        }
+      }
+      if (!changed) break;
+    }
+    for (const k of swapped) if (placed[k].why === "vicini") {             // chi, fermo nel suo punto, occupa quello dell'opera
+      const at = clash(spotAt(works[k], works[k].x, works[k].z)), by = placed.findIndex((o, i) => i !== k && o.moved === 0 && at(o));
+      placed[k].by = by < 0 ? null : by;
+    }
   }
 
   // Il posto libero più vicino o, se steep, il più piano; con onRiver solo fra quelli con uno dei tratti rivers sotto, con clear solo fra
